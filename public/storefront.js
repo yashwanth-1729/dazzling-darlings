@@ -54,9 +54,20 @@ const categoryName = slug => categories.find(category => category[0] === slug)?.
 const collections = new Map(curatedCollections);
 const pageSize = 24;
 const priceCap = Math.ceil(Math.max(...products.flatMap(p => [p.price, ...(p.variants || []).map(v => v.price)])) / 100) * 100;
-const categoryArt = slug => categories.slice(0, 5).some(category => category[0] === slug)
-  ? image('category-' + slug + '.svg')
-  : products.find(product => product.category === slug && product.inStock)?.image || image('category-rings.svg');
+const categoryCovers = {
+  earrings: image('pink-love-huggies.webp'),
+  necklaces: lookup.get('winter-necklace')?.image || image('gold-initial-necklace.webp'),
+  bracelets: image('zirconia-clover-bangle.webp'),
+  rings: image('emerald-band.webp'),
+  handchains: image('minimal-stone-handchain.webp'),
+  'jewellery-sets': lookup.get('heart-of-emerald-set')?.image
+};
+
+function categoryArt(slug) {
+  return categoryCovers[slug]
+    || products.find(product => product.category === slug && product.inStock)?.image
+    || products.find(product => product.category === slug)?.image;
+}
 const newPieces = catalogImported ? products.filter(p => p.inStock) : products.filter(p => p.newest);
 
 function load(key, fallback) {
@@ -132,7 +143,7 @@ function renderShell() {
         <div class="shop-menu-heading"><div><p class="eyebrow">Find your detail</p><p class="shop-menu-title">The jewellery edit</p></div>
         <a class="eyebrow text-link" href="/collections/all">View all pieces</a></div>
         <nav class="shop-menu-grid" aria-label="Shop categories">${categories.slice(0, 5).map(([slug, title, subtitle]) => `
-          <a href="/collections/${slug}"><img src="${categoryArt(slug)}" alt="">
+          <a href="/collections/${slug}"><img src="${escapeHtml(categoryArt(slug))}" alt="" loading="lazy" width="400" height="500">
           <span class="menu-category-title">${title}</span><span class="eyebrow menu-category-subtitle">${subtitle}</span></a>`).join('')}</nav>
         ${curatedCollections.length ? `<nav class="catalog-links" aria-label="More categories and collections">${[...categories.slice(5), ...curatedCollections].map(([slug, label]) => `<a href="/collections/${slug}">${label}</a>`).join('')}</nav>` : ''}
       </div>
