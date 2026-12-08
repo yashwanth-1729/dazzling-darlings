@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "start": "node server.mjs",
-    "check": "node --check server.mjs && node --check public/catalog.js && node --check public/storefront.js"
+    "check": "node --check server.mjs && node --check scripts/import-smartbiz.mjs && node --check public/imported-catalog.js && node --check public/catalog.js && node --check public/storefront.js"
   },
   "engines": { "node": ">=18" }
 }

@@ -1,4 +1,4 @@
-import { articles, bestSellers, categories, faqs, pages, products } from './catalog.js';
+import { articles, bestSellers, catalogImported, categories, collectionMembership, curatedCollections, faqs, pages, products } from './catalog.js';
 
 const icons = {
   search: '<circle cx="10.7" cy="10.7" r="6.7"/><path d="m16 16 4.5 4.5"/>',
@@ -30,7 +30,9 @@ const pathFor = slug => '/products/' + slug;
 const embedded = document.querySelector('#embedded-assets');
 const assetData = embedded ? JSON.parse(embedded.textContent) : {};
 const image = name => assetData[name] || '/assets/' + name;
-for (const product of products) product.image = image(product.slug + '.webp');
+for (const product of products) {
+  if (product.image.startsWith('/assets/')) product.image = image(product.slug + '.webp');
+}
 const inFile = Boolean(embedded);
 const routeOrigin = 'https://dazzling-darlings.local';
 const currentRoute = () => new URL(inFile ? (location.hash.startsWith('#/') ? location.hash.slice(1) : '/') : location.pathname + location.search, routeOrigin);
@@ -49,6 +51,13 @@ const photoDialog = document.querySelector('#photo-dialog');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const lookup = new Map(products.map(product => [product.slug, product]));
 const categoryName = slug => categories.find(category => category[0] === slug)?.[1] || 'All pieces';
+const collections = new Map(curatedCollections);
+const pageSize = 24;
+const priceCap = Math.ceil(Math.max(...products.flatMap(p => [p.price, ...(p.variants || []).map(v => v.price)])) / 100) * 100;
+const categoryArt = slug => categories.slice(0, 5).some(category => category[0] === slug)
+  ? image('category-' + slug + '.svg')
+  : products.find(product => product.category === slug && product.inStock)?.image || image('category-rings.svg');
+const newPieces = catalogImported ? products.filter(p => p.inStock) : products.filter(p => p.newest);
 
 function load(key, fallback) {
   try {
@@ -75,6 +84,7 @@ const state = {
   )),
   wishlist: new Set(Array.isArray(storedWishlist) ? storedWishlist.filter(slug => lookup.has(slug)) : []),
   quantity: 1,
+  photo: 0,
   filter: null,
   cut: 0,
   paused: reducedMotion.matches,
@@ -121,9 +131,10 @@ function renderShell() {
       <div id="shop-menu" class="shop-menu" hidden>
         <div class="shop-menu-heading"><div><p class="eyebrow">Find your detail</p><p class="shop-menu-title">The jewellery edit</p></div>
         <a class="eyebrow text-link" href="/collections/all">View all pieces</a></div>
-        <nav class="shop-menu-grid" aria-label="Shop categories">${categories.map(([slug, title, subtitle]) => `
-          <a href="/collections/${slug}"><img src="${image('category-' + slug + '.svg')}" alt="">
+        <nav class="shop-menu-grid" aria-label="Shop categories">${categories.slice(0, 5).map(([slug, title, subtitle]) => `
+          <a href="/collections/${slug}"><img src="${categoryArt(slug)}" alt="">
           <span class="menu-category-title">${title}</span><span class="eyebrow menu-category-subtitle">${subtitle}</span></a>`).join('')}</nav>
+        ${curatedCollections.length ? `<nav class="catalog-links" aria-label="More categories and collections">${[...categories.slice(5), ...curatedCollections].map(([slug, label]) => `<a href="/collections/${slug}">${label}</a>`).join('')}</nav>` : ''}
       </div>
     </nav>
     <a class="wordmark" href="/"><span>Dazzling Darlings</span><span class="eyebrow">Jewellery atelier · India</span></a>
@@ -136,7 +147,7 @@ function renderShell() {
   </div>`;
 
   const footerColumns = [
-    ['Shop', [['All pieces', '/collections/all'], ...categories.map(([slug, name]) => [name, '/collections/' + slug]), ['Gifting', '/pages/gifting']]],
+    ['Shop', [['All pieces', '/collections/all'], ...[...categories, ...curatedCollections].map(([slug, name]) => [name, '/collections/' + slug]), ['Gifting', '/pages/gifting']]],
     ['Atelier', [['About', '/pages/about'], ['Journal', '/journal'], ['Care', '/pages/care']]],
     ['Help', [['FAQ', '/pages/faq'], ['Shipping', '/pages/shipping'], ['Contact', '/pages/contact'], ['Privacy', '/pages/privacy'], ['Terms', '/pages/terms']]]
   ];
@@ -152,14 +163,20 @@ function heading(title, eyebrow, right = '') {
 
 function productCard(product) {
   const saved = state.wishlist.has(product.slug);
+  const name = escapeHtml(product.name);
   return `<article class="product-card">
     <div class="product-card-image">
-      <a href="${pathFor(product.slug)}" aria-label="${product.name}"><img src="${product.image}" alt="${product.name}" loading="lazy" width="500" height="625"></a>
+      <a href="${pathFor(product.slug)}" aria-label="${name}"><img src="${escapeHtml(product.image)}" alt="${name}" loading="lazy" width="500" height="625"></a>
+      ${product.inStock ? '' : '<span class="stock-badge eyebrow">Sold out</span>'}
       <button type="button" class="icon-button product-save" data-action="wishlist" data-slug="${product.slug}" aria-label="${saved ? 'Remove from' : 'Add to'} wishlist" aria-pressed="${saved}">${icon('heart')}</button>
     </div>
-    <a class="product-card-name" href="${pathFor(product.slug)}">${product.name}</a>
-    <p class="product-card-price">${price(product.price)}</p>
+    <a class="product-card-name" href="${pathFor(product.slug)}">${name}</a>
+    <p class="product-card-price">${priceLine(product)}</p>
   </article>`;
+}
+
+function priceLine(product) {
+  return price(product.price) + (product.mrp > product.price ? ` <s>${price(product.mrp)}</s>` : '');
 }
 
 function productGrid(items) {
@@ -168,7 +185,17 @@ function productGrid(items) {
 
 function categoryTiles() {
   return `<div class="category-grid">${categories.map(([slug, title, subtitle]) => `
-    <a class="category-tile" href="/collections/${slug}"><img src="${image('category-' + slug + '.svg')}" alt="" loading="lazy" width="400" height="500"><span>${title}</span><small class="eyebrow">${subtitle}</small></a>`).join('')}</div>`;
+    <a class="category-tile" href="/collections/${slug}"><img src="${escapeHtml(categoryArt(slug))}" alt="" loading="lazy" width="400" height="500"><span>${title}</span><small class="eyebrow">${subtitle}</small></a>`).join('')}</div>`;
+}
+
+function collectionTiles() {
+  if (!curatedCollections.length) return '';
+  return `<section class="wrap section" aria-label="Curated collections">
+    ${heading('Collections', 'Explore the edits')}
+    <div class="category-grid">${curatedCollections.map(([slug, title]) => {
+      const featured = products.find(product => product.inStock && collectionMembership[slug].has(product.sku));
+      return `<a class="category-tile" href="/collections/${slug}"><img src="${escapeHtml(featured?.image || categoryArt('rings'))}" alt="" loading="lazy" width="400" height="500"><span>${title}</span></a>`;
+    }).join('')}</div></section>`;
 }
 
 function faqList() {
@@ -240,12 +267,13 @@ function home() {
   return `${campaign()}
     <section class="wrap section new-arrivals" aria-label="New Arrivals">
       ${heading('New Arrivals', 'Recently added to the edit')}
-      ${productGrid(products.filter(product => product.newest).slice(0, 4))}
+      ${productGrid(newPieces.slice(0, 4))}
       <div class="section-end">${linkButton('View all new arrivals ' + icon('arrow'), '/collections/new-in?sort=newest', 'eyebrow text-link')}</div>
     </section>
     <section class="wrap home-category section" aria-label="Shop by category">
       ${heading('SHOP BY CATEGORY', 'Explore by style')}${categoryTiles()}
     </section>
+    ${collectionTiles()}
     <section class="wrap section best-sellers" aria-label="Best Sellers">
       ${heading('Best Sellers', 'Chosen for the edit', linkButton('View all', '/collections/bestsellers', 'eyebrow text-link'))}
       ${productGrid(bestSellers.map(slug => lookup.get(slug)).filter(Boolean))}
@@ -276,11 +304,13 @@ function collection(slug) {
   const params = currentRoute().searchParams;
   state.filter = {
     slug, query: params.get('q') || '', type: params.get('type') || '', finish: params.get('finish') || '',
-    min: readPrice(params.get('min'), 0), max: readPrice(params.get('max'), 1000),
-    sort: sortOptions.some(([value]) => value === params.get('sort')) ? params.get('sort') : 'featured'
+    min: readPrice(params.get('min'), 0), max: readPrice(params.get('max'), priceCap),
+    stock: ['in', 'out'].includes(params.get('stock')) ? params.get('stock') : '',
+    page: Math.max(1, parseInt(params.get('page'), 10) || 1),
+    sort: sortOptions.some(([value]) => value === params.get('sort')) ? params.get('sort') : slug === 'new-in' ? 'newest' : 'featured'
   };
-  const { query, type, finish, min, max, sort } = state.filter;
-  const title = ({ all: 'Explore Our Collection', 'new-in': 'New Arrivals', bestsellers: 'Best Sellers' })[slug] || categoryName(slug);
+  const { query, type, finish, min, max, sort, stock } = state.filter;
+  const title = ({ all: 'Explore Our Collection', 'new-in': 'New Arrivals', bestsellers: 'Best Sellers' })[slug] || collections.get(slug) || categoryName(slug);
   const option = (value, label, current) => `<option value="${value}" ${value === current ? 'selected' : ''}>${label}</option>`;
   return `<div class="wrap collection-page">
     <nav class="breadcrumb"><a href="/">Home</a><span>/</span><a href="/collections/all">Shop</a>${slug === 'all' ? '' : '<span>/</span><span>' + title + '</span>'}</nav>
@@ -289,8 +319,9 @@ function collection(slug) {
       <input name="query" type="search" aria-label="Search" placeholder="Search" value="${escapeHtml(query)}">
       <select name="type" aria-label="Type">${option('', 'All types', type)}${categories.map(([value, label]) => option(value, label, type)).join('')}</select>
       <select name="finish" aria-label="Finish">${option('', 'Any finish', finish)}${option('gold', 'Gold tone', finish)}${option('silver', 'Silver tone', finish)}</select>
-      <label class="range-label"><span data-min>From ${price(min)}</span><input aria-label="Minimum price" type="range" name="min" min="0" max="1000" step="1" value="${min}"></label>
-      <label class="range-label"><span data-max>To ${price(max)}</span><input aria-label="Maximum price" type="range" name="max" min="0" max="1000" step="1" value="${max}"></label>
+      <select name="stock" aria-label="Availability">${option('', 'All availability', stock)}${option('in', 'In stock', stock)}${option('out', 'Sold out', stock)}</select>
+      <label class="range-label"><span data-min>From ${price(min)}</span><input aria-label="Minimum price" type="range" name="min" min="0" max="${priceCap}" step="1" value="${min}"></label>
+      <label class="range-label"><span data-max>To ${price(max)}</span><input aria-label="Maximum price" type="range" name="max" min="0" max="${priceCap}" step="1" value="${max}"></label>
       <select name="sort" aria-label="Sort">${sortOptions.map(([value, label]) => option(value, label, sort)).join('')}</select>
       <div class="filter-status"><span id="result-count" role="status"></span><button type="reset" class="eyebrow text-link">Reset</button></div>
     </form>
@@ -299,25 +330,34 @@ function collection(slug) {
 }
 
 function readPrice(value, fallback) {
-  return value !== null && /^\d+$/.test(value) ? Math.min(1000, Number(value)) : fallback;
+  return value !== null && /^\d+$/.test(value) ? Math.min(priceCap, Number(value)) : fallback;
 }
 
 function results() {
-  const { slug, query, type, finish, min, max, sort } = state.filter;
+  const { slug, query, type, finish, min, max, sort, stock } = state.filter;
   const terms = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
   const all = products.filter(product => {
-    const belongs = slug === 'all' || (slug === 'new-in' && product.newest) ||
-      (slug === 'bestsellers' && bestSellers.includes(product.slug)) || product.category === slug;
-    const text = [product.name, product.description, product.finish, product.category].join(' ').toLowerCase();
-    return belongs && (!type || product.category === type) && (!finish || product.finish === finish) &&
+    const belongs = slug === 'all' || (slug === 'new-in' && (catalogImported || product.newest)) ||
+      (slug === 'bestsellers' && bestSellers.includes(product.slug)) ||
+      collectionMembership[slug]?.has(product.sku) || product.category === slug;
+    const text = [product.name, product.description, product.finish, product.sourceCategory, product.category].join(' ').toLowerCase();
+    return belongs && (!stock || (stock === 'in') === product.inStock) && (!type || product.category === type) && (!finish || product.finish === finish) &&
       product.price >= min && product.price <= max && terms.every(term => text.includes(term));
   });
-  if (sort === 'newest') all.sort((a, b) => Number(b.newest) - Number(a.newest));
+  if (sort === 'newest' && !catalogImported) all.sort((a, b) => Number(b.newest) - Number(a.newest));
   if (sort === 'price-asc') all.sort((a, b) => a.price - b.price);
   if (sort === 'price-desc') all.sort((a, b) => b.price - a.price);
   if (sort === 'name') all.sort((a, b) => a.name.localeCompare(b.name));
   document.querySelector('#result-count').textContent = all.length + (all.length === 1 ? ' piece' : ' pieces');
-  document.querySelector('#collection-results').innerHTML = all.length ? productGrid(all) : `
+  const pages = Math.max(1, Math.ceil(all.length / pageSize));
+  const page = Math.min(state.filter.page, pages);
+  const start = (page - 1) * pageSize;
+  const pagination = pages > 1 ? `<nav class="catalog-pagination" aria-label="Catalog pages">
+    <button type="button" class="button button-outline" data-action="catalog-page" data-index="${page - 1}" ${page === 1 ? 'disabled' : ''}>Previous</button>
+    <span>Page ${page} of ${pages}</span>
+    <button type="button" class="button button-outline" data-action="catalog-page" data-index="${page + 1}" ${page === pages ? 'disabled' : ''}>Next</button>
+  </nav>` : '';
+  document.querySelector('#collection-results').innerHTML = all.length ? productGrid(all.slice(start, start + pageSize)) + pagination : `
     <div class="empty-box"><h2>No pieces found.</h2><p>Try another search or clear your filters.</p>
     <button type="button" data-action="reset-filters" class="button button-outline">Reset filters</button></div>`;
 }
@@ -325,19 +365,28 @@ function results() {
 function productPage(product) {
   const saved = state.wishlist.has(product.slug);
   const similar = products.filter(item => item.category === product.category && item.slug !== product.slug).slice(0, 4);
+  const photos = product.images || [product.image];
+  const name = escapeHtml(product.name);
+  const details = product.details || [];
   return `<div class="wrap product-page">
-    <nav class="breadcrumb"><a href="/">Home</a><span>/</span><a href="/collections/${product.category}">${categoryName(product.category)}</a><span>/</span><span>${product.name}</span></nav>
+    <nav class="breadcrumb"><a href="/">Home</a><span>/</span><a href="/collections/${product.category}">${categoryName(product.category)}</a><span>/</span><span>${name}</span></nav>
     <div class="product-detail">
-      <button type="button" class="product-photo" data-action="photo" data-slug="${product.slug}" aria-label="Enlarge ${product.name}"><img src="${product.image}" alt="${product.name}">${icon('plus')}</button>
-      <div class="product-info"><p class="eyebrow">${categoryName(product.category)}</p><h1>${product.name}</h1>
-        <p class="detail-price">${price(product.price)}</p><p class="description">${product.description}</p>
-        <p class="eyebrow product-finish">Finish · ${product.finish} tone</p>
+      <div class="product-gallery">
+        <button type="button" class="product-photo" data-action="photo" data-slug="${product.slug}" aria-label="Enlarge ${name}"><img src="${escapeHtml(photos[0])}" alt="${name}">${icon('plus')}</button>
+        ${photos.length > 1 ? `<div class="photo-thumbnails" aria-label="Product photos">${photos.map((photo, index) => `<button type="button" data-action="select-photo" data-slug="${product.slug}" data-index="${index}" aria-label="Show photo ${index + 1}" aria-pressed="${index === 0}"><img src="${escapeHtml(photo)}" loading="lazy" alt=""></button>`).join('')}</div>` : ''}
+      </div>
+      <div class="product-info"><p class="eyebrow">${categoryName(product.category)}</p><h1>${name}</h1>
+        <p class="detail-price">${priceLine(product)}</p>
+        ${product.description && product.description !== product.name ? `<p class="description catalog-description">${escapeHtml(product.description)}</p>` : ''}
+        ${product.finish ? `<p class="eyebrow product-finish">Finish · ${escapeHtml(product.finish)} tone</p>` : ''}
+        ${details.length ? `<dl class="product-specs">${details.map(([label, value]) => `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd></div>`).join('')}</dl>` : ''}
+        ${product.reviewCount > 0 && product.rating > 0 ? `<p class="product-rating">${product.rating} / 5 · ${product.reviewCount} ${product.reviewCount === 1 ? 'review' : 'reviews'}</p>` : ''}
         <div class="product-actions">${quantityControl('product-quantity', 1, product.slug)}
-          <button type="button" class="button button-wine" data-action="add-bag" data-slug="${product.slug}">Add to bag</button>
+          <button type="button" class="button button-wine" data-action="add-bag" data-slug="${product.slug}" ${product.inStock ? '' : 'disabled'}>${product.inStock ? 'Add to bag' : 'Sold out'}</button>
           <button type="button" class="icon-button detail-save" data-action="wishlist" data-slug="${product.slug}" aria-label="${saved ? 'Remove from' : 'Add to'} wishlist" aria-pressed="${saved}">${icon('heart')}</button>
         </div>
         <div class="faq-list">
-          <details><summary>Details${icon('chevron')}</summary><div class="faq-answer"><p>${product.description}</p></div></details>
+          ${product.sizeGuide ? `<details><summary>Size guide${icon('chevron')}</summary><div class="faq-answer"><p>${escapeHtml(product.sizeGuide)}</p></div></details>` : ''}
           <details><summary>Care${icon('chevron')}</summary><div class="faq-answer"><p>Keep individual pieces in a soft pouch. See our <a href="/pages/care">care notes</a>.</p></div></details>
           <details><summary>Delivery & returns${icon('chevron')}</summary><div class="faq-answer"><p>See <a href="/pages/shipping">shipping and returns</a> for current preview information.</p></div></details>
         </div>
@@ -362,8 +411,8 @@ function emptyState(title, text, art = 'category-rings.svg') {
 function bagItems() {
   return Object.entries(state.bag).map(([slug, count]) => {
     const product = lookup.get(slug);
-    return `<article class="bag-item"><a href="${pathFor(slug)}"><img src="${product.image}" alt="${product.name}"></a>
-      <div><a class="bag-product-name" href="${pathFor(slug)}">${product.name}</a><p>${price(product.price * count)}</p>
+    return `<article class="bag-item"><a href="${pathFor(slug)}"><img src="${escapeHtml(product.image)}" alt="${escapeHtml(product.name)}"></a>
+      <div><a class="bag-product-name" href="${pathFor(slug)}">${escapeHtml(product.name)}</a><p>${price(product.price * count)}${product.inStock ? '' : ' · Sold out'}</p>
       ${quantityControl('bag-quantity', count, slug)}
       <button type="button" class="text-link remove-item" data-action="remove-bag" data-slug="${slug}">Remove</button></div></article>`;
   }).join('');
@@ -444,6 +493,7 @@ function render({ keepScroll = false } = {}) {
   clearTimeout(state.campaignTimer);
   revealObserver?.disconnect();
   state.quantity = 1;
+  state.photo = 0;
   state.filter = null;
   renderShell();
   const [area, slug] = currentRoute().pathname.split('/').filter(Boolean);
@@ -452,7 +502,7 @@ function render({ keepScroll = false } = {}) {
   if (!area) {
     state.cut = 0;
     markup = home();
-  } else if (area === 'collections' && ['all', 'new-in', 'bestsellers', ...categories.map(category => category[0])].includes(slug)) {
+  } else if (area === 'collections' && ['all', 'new-in', 'bestsellers', ...categories.map(category => category[0]), ...collections.keys()].includes(slug)) {
     markup = collection(slug);
   } else if (area === 'products' && lookup.has(slug)) {
     markup = productPage(lookup.get(slug));
@@ -550,7 +600,7 @@ function mobileMenu() {
   menuDialog.innerHTML = `<div class="drawer-frame">
     <div class="drawer-heading"><p class="eyebrow">Dazzling Darlings</p>${iconButton('close', 'Close menu', 'close')}</div>
     <nav class="mobile-navigation"><a href="/">Home</a><a href="/collections/all">Shop all</a>
-      <div>${categories.map(([slug, label]) => `<a href="/collections/${slug}">${label}</a>`).join('')}</div>
+      <div>${[...categories, ...curatedCollections].map(([slug, label]) => `<a href="/collections/${slug}">${label}</a>`).join('')}</div>
       <a href="/journal">Journal</a><a href="/account">Account</a><a href="/wishlist">Wishlist</a>
     </nav></div>`;
   showDialog(menuDialog);
@@ -588,13 +638,13 @@ function updateFilter(form, field) {
   }
   Object.assign(state.filter, {
     query: String(data.get('query')), type: String(data.get('type')), finish: String(data.get('finish')),
-    min: Number(min.value), max: Number(max.value), sort: String(data.get('sort'))
+    min: Number(min.value), max: Number(max.value), sort: String(data.get('sort')), stock: String(data.get('stock')), page: 1
   });
   form.querySelector('[data-min]').textContent = 'From ' + price(state.filter.min);
   form.querySelector('[data-max]').textContent = 'To ' + price(state.filter.max);
   const params = new URLSearchParams();
   const values = { q: state.filter.query, type: state.filter.type, finish: state.filter.finish,
-    min: state.filter.min || '', max: state.filter.max === 1000 ? '' : state.filter.max,
+    min: state.filter.min || '', max: state.filter.max === priceCap ? '' : state.filter.max, stock: state.filter.stock,
     sort: state.filter.sort === 'featured' ? '' : state.filter.sort };
   Object.entries(values).forEach(([key, value]) => { if (value !== '') params.set(key, value); });
   const url = currentRoute();
@@ -645,10 +695,24 @@ document.addEventListener('click', event => {
     if (action === 'motion') { state.paused = !state.paused; setCut(state.cut, false, true); }
     if (action === 'suggestion') searchFor(query);
     if (action === 'reset-filters') main.querySelector('.filters')?.reset();
+    if (action === 'catalog-page' && state.filter) {
+      const url = currentRoute();
+      if (Number(index) === 1) url.searchParams.delete('page');
+      else url.searchParams.set('page', index);
+      go(url);
+    }
     if (action === 'photo' && lookup.has(slug)) {
       const product = lookup.get(slug);
-      photoDialog.innerHTML = iconButton('close', 'Close enlarged image', 'close') + `<img src="${product.image}" alt="${product.name}">`;
+      photoDialog.innerHTML = iconButton('close', 'Close enlarged image', 'close') + `<img src="${escapeHtml(product.images?.[state.photo] || product.image)}" alt="${escapeHtml(product.name)}">`;
       showDialog(photoDialog);
+    }
+    if (action === 'select-photo' && lookup.has(slug)) {
+      const gallery = button.closest('.product-gallery');
+      state.photo = Number(index);
+      gallery.querySelector('.product-photo img').src = lookup.get(slug).images[state.photo];
+      for (const thumbnail of gallery.querySelectorAll('.photo-thumbnails button')) {
+        thumbnail.setAttribute('aria-pressed', String(thumbnail === button));
+      }
     }
     if (action === 'wishlist' && lookup.has(slug)) {
       const selected = !state.wishlist.has(slug);
@@ -669,7 +733,7 @@ document.addEventListener('click', event => {
       control.querySelector('[data-change="-1"]').disabled = state.quantity === 1;
       control.querySelector('[data-change="1"]').disabled = state.quantity === 99;
     }
-    if (action === 'add-bag' && lookup.has(slug)) {
+    if (action === 'add-bag' && lookup.get(slug)?.inStock) {
       updateBag(slug, (state.bag[slug] || 0) + state.quantity);
       renderBag();
       showDialog(bagDialog);
@@ -717,7 +781,7 @@ document.addEventListener('input', event => {
     const matches = query.length < 2 ? [] : products.filter(product =>
       (product.name + ' ' + product.category + ' ' + product.description).toLowerCase().includes(query)).slice(0, 4);
     document.querySelector('#search-preview').innerHTML = !query ? '' : matches.length ?
-      '<div class="search-results">' + matches.map(product => `<a href="${pathFor(product.slug)}"><img src="${product.image}" alt=""><span>${product.name}</span><span>${price(product.price)}</span></a>`).join('') + '</div>' :
+      '<div class="search-results">' + matches.map(product => `<a href="${pathFor(product.slug)}"><img src="${escapeHtml(product.image)}" alt=""><span>${escapeHtml(product.name)}</span><span>${price(product.price)}</span></a>`).join('') + '</div>' :
       '<p class="no-search-results">No matching pieces.</p>';
   }
 });

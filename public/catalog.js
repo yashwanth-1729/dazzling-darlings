@@ -1,12 +1,14 @@
-export const categories = [
+import { catalogSnapshot } from './imported-catalog.js';
+
+const originalCategories = [
   ['earrings', 'Earrings', 'The finishing touch'],
   ['necklaces', 'Necklaces', 'Close to the heart'],
-  ['bracelets', 'Bracelets', 'Made to move'],
+  ['bracelets', 'Bracelets & Cuffs', 'Made to move'],
   ['rings', 'Rings', 'A little detail'],
   ['handchains', 'Handchains', 'From wrist to hand']
 ];
 
-export const products = [
+export const sampleProducts = [
   ['gold-initial-necklace', 'Gold Initial Necklace', 'necklaces', 419, 'gold', 'A fine gold-tone chain with a personal initial pendant.', true],
   ['pink-love-huggies', 'Pink Love Huggies', 'earrings', 419, 'gold', 'Gold-tone huggies with a soft pink heart detail.', true],
   ['zirconia-clover-bangle', 'Zirconia Clover Bangle', 'bracelets', 649, 'gold', 'A sculpted bangle finished with a clover-shaped zirconia detail.', true],
@@ -27,17 +29,40 @@ export const products = [
   ['zirconia-square-handchain', 'Zirconia Square Handchain', 'handchains', 549, 'gold', 'A handchain centred on a square zirconia detail.', false],
   ['alia-handchain', 'Alia Handchain', 'handchains', 559, 'gold', 'A gold-tone handchain from the atelier’s edit.', false]
 ].map(([slug, name, category, price, finish, description, newest]) => ({
-  slug, name, category, price, finish, description, newest, image: '/assets/' + slug + '.webp'
+  slug, name, category, price, finish, description, newest, inStock: true, image: '/assets/' + slug + '.webp'
 }));
 
-export const bestSellers = [
+const sampleBestSellers = [
   'gold-initial-necklace', 'minimal-gold-ring', 'pink-love-huggies', 'zirconia-clover-bangle'
 ];
+
+export const catalogImported = Boolean(catalogSnapshot);
+export const products = catalogSnapshot?.products ?? sampleProducts;
+export const categories = catalogImported ? [...originalCategories,
+  ['anklets', 'Anklets', 'The finishing detail'],
+  ['charms', 'Charms', 'Make it personal'],
+  ['storage-boxes', 'Dreamy Jewellery Storage Boxes', 'Keep your pieces close'],
+  ['jewellery-sets', 'Jewellery Sets', 'Made to go together'],
+  ['premium-edit', 'Premium Edit', 'The statement pieces']
+] : originalCategories;
+
+export const curatedCollections = catalogImported ? [
+  ['festive-bling', 'Festive Bling – Sale'],
+  ['gifts-under-999', 'Gifts Under ₹999'],
+  ['minimal-wear', 'Minimal Wear'],
+  ['workplace-wear', 'Workplace Wear'],
+  ['hot-right-now', 'Hot Right Now']
+] : [];
+
+export const collectionMembership = Object.fromEntries(Object.entries(catalogSnapshot?.collections ?? {})
+  .map(([key, skus]) => [key, new Set(skus)]));
+export const bestSellers = catalogImported ? products.filter(product => collectionMembership.bestsellers.has(product.sku))
+  .map(product => product.slug) : sampleBestSellers;
 
 export const faqs = [
   ['Can I place an order today?', 'Checkout opens once payments are set up. You can build a bag and wishlist now. Both are saved on this device.'],
   ['Are the prices final?', 'Every price shown in this preview may change before launch.'],
-  ['Are these photographs of the actual pieces?', 'Campaign images and editorial illustrations are studies. Product cards in this reconstruction use photography from the brand’s public catalog.'],
+  ['Are these photographs of the actual pieces?', 'The product galleries use the atelier’s SmartBiz photography. Campaign images and editorial illustrations are styled separately.'],
   ['What metal and finish are the pieces?', 'Materials, plating and finish details are being confirmed and will be published on each product page.'],
   ['Do you ship across India? Is cash on delivery available?', 'Shipping regions, timelines and payment methods are awaiting confirmation.'],
   ['What is your returns policy?', 'The returns policy will be published before checkout opens.'],

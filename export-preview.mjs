@@ -11,10 +11,11 @@ const assets = Object.fromEntries(await Promise.all(files.map(async name => {
   if (!type) throw new Error('Unknown asset type: ' + name);
   return [name, 'data:' + type + ';base64,' + bytes.toString('base64')];
 })));
-const [html, css, catalog, app] = await Promise.all(
-  ['index.html', 'storefront.css', 'catalog.js', 'storefront.js'].map(read)
+const [html, css, snapshot, catalog, app] = await Promise.all(
+  ['index.html', 'storefront.css', 'imported-catalog.js', 'catalog.js', 'storefront.js'].map(read)
 );
-const script = catalog.replaceAll('export const ', 'const ') + '\n' + app.replace(/^import .*?;\n/, '');
+const moduleBody = source => source.replace(/^import .*?;\n/, '').replace(/^export const /gm, 'const ');
+const script = [snapshot, catalog, app].map(moduleBody).join('\n').replace(/<\/script/gi, '<\\/script');
 const site = html
   .replace('/assets/favicon.svg', assets['favicon.svg'])
   .replace('<link rel="stylesheet" href="/storefront.css">', () => '<style>\n' + css + '\n</style>')
