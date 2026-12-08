@@ -1,0 +1,782 @@
+import { articles, bestSellers, categories, faqs, pages, products } from './catalog.js';
+
+const icons = {
+  search: '<circle cx="10.7" cy="10.7" r="6.7"/><path d="m16 16 4.5 4.5"/>',
+  person: '<circle cx="12" cy="7.5" r="3.4"/><path d="M5 21v-2a5.2 5.2 0 0 1 5.2-5.2h3.6A5.2 5.2 0 0 1 19 19v2"/>',
+  heart: '<path d="M20.8 4.9a5.1 5.1 0 0 0-7.2 0L12 6.5l-1.6-1.6a5.1 5.1 0 0 0-7.2 7.2l1.6 1.6 7.2 7.2 7.2-7.2 1.6-1.6a5.1 5.1 0 0 0 0-7.2Z"/>',
+  bag: '<path d="M4 7h16l1 13a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1L4 7Zm0 0 2-4h12l2 4M8 10a4 4 0 0 0 8 0"/>',
+  chevron: '<path d="m6 9 6 6 6-6"/>',
+  previous: '<path d="m15 18-6-6 6-6"/>',
+  next: '<path d="m9 18 6-6-6-6"/>',
+  arrow: '<path d="M5 12h14m-6-6 6 6-6 6"/>',
+  close: '<path d="m6 6 12 12M18 6 6 18"/>',
+  menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+  pause: '<path d="M9 5H6v14h3zm9 0h-3v14h3z"/>',
+  play: '<path d="m6 4 14 8-14 8Z"/>',
+  plus: '<path d="M12 5v14m-7-7h14"/>',
+  minus: '<path d="M5 12h14"/>',
+  diamond: '<path d="M12 1 22 12 12 23 2 12Zm0 0 5 11-5 11-5-11Zm-10 11h20"/>'
+};
+
+function icon(name, className = '') {
+  return '<svg class="' + className + '" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">' + icons[name] + '</svg>';
+}
+
+const escapeHtml = value => String(value).replace(/[&<>"']/g, ch => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+})[ch]);
+const price = value => '₹' + new Intl.NumberFormat('en-IN').format(value);
+const pathFor = slug => '/products/' + slug;
+const embedded = document.querySelector('#embedded-assets');
+const assetData = embedded ? JSON.parse(embedded.textContent) : {};
+const image = name => assetData[name] || '/assets/' + name;
+for (const product of products) product.image = image(product.slug + '.webp');
+const inFile = Boolean(embedded);
+const routeOrigin = 'https://dazzling-darlings.local';
+const currentRoute = () => new URL(inFile ? (location.hash.startsWith('#/') ? location.hash.slice(1) : '/') : location.pathname + location.search, routeOrigin);
+function writeRoute(url, replace = false) {
+  const route = url.pathname + url.search;
+  history[replace ? 'replaceState' : 'pushState'](null, '', inFile ? '#' + route : route);
+}
+const main = document.querySelector('#main');
+const header = document.querySelector('#masthead');
+const footer = document.querySelector('#footer');
+const bagDialog = document.querySelector('#bag-dialog');
+const searchDialog = document.querySelector('#search-dialog');
+const menuDialog = document.querySelector('#menu-dialog');
+const reviewDialog = document.querySelector('#review-dialog');
+const photoDialog = document.querySelector('#photo-dialog');
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const lookup = new Map(products.map(product => [product.slug, product]));
+const categoryName = slug => categories.find(category => category[0] === slug)?.[1] || 'All pieces';
+
+function load(key, fallback) {
+  try {
+    return JSON.parse(localStorage.getItem('dd-' + key)) ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function save(key, value) {
+  try {
+    localStorage.setItem('dd-' + key, JSON.stringify(value));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+const storedBag = load('bag', {});
+const storedWishlist = load('wishlist', []);
+const state = {
+  bag: Object.fromEntries(Object.entries(storedBag || {}).filter(([slug, count]) =>
+    lookup.has(slug) && Number.isInteger(count) && count > 0 && count <= 99
+  )),
+  wishlist: new Set(Array.isArray(storedWishlist) ? storedWishlist.filter(slug => lookup.has(slug)) : []),
+  quantity: 1,
+  filter: null,
+  cut: 0,
+  paused: reducedMotion.matches,
+  campaignTimer: 0
+};
+let revealObserver;
+let toastTimer;
+let lastTouch;
+const cutDuration = 6800;
+const cuts = [
+  { name: 'Portrait', label: 'The Gold Edit', line: 'Made to be', accent: 'noticed.', image: 'campaign-portrait.webp', alt: 'Model in a red leather jacket wearing gold statement earrings' },
+  { name: 'Ear', label: 'The ear', line: 'Styled to', accent: 'be you.', image: 'campaign-portrait.webp', alt: 'Close crop of a gold statement earring' },
+  { name: 'Wrist', label: 'The wrist', line: 'Worn bold,', accent: 'worn daily.', image: 'zirconia-clover-bangle.webp', alt: 'Gold-tone zirconia clover bangle' }
+];
+
+const bagCount = () => Object.values(state.bag).reduce((total, count) => total + count, 0);
+const subtotal = () => Object.entries(state.bag).reduce((total, [slug, count]) => total + lookup.get(slug).price * count, 0);
+
+function linkButton(label, href, style = 'button button-wine') {
+  return `<a class="${style}" href="${href}">${label}</a>`;
+}
+
+function iconButton(action, label, name, className = '') {
+  return `<button type="button" class="icon-button ${className}" data-action="${action}" aria-label="${label}">${icon(name)}</button>`;
+}
+
+function newsletterForm() {
+  return `<form class="newsletter-form" data-form="newsletter">
+    <div class="newsletter-line"><input name="email" type="email" autocomplete="email" aria-label="Email" placeholder="Your email address" required>
+    <button class="eyebrow" type="submit">Subscribe</button></div>
+    <label class="consent"><input name="consent" type="checkbox" required>
+    <span>I agree to receive occasional letters about new pieces. Unsubscribe any time.</span></label>
+  </form>`;
+}
+
+function renderShell() {
+  const path = currentRoute().pathname;
+  header.innerHTML = `<div class="header-inner">
+    ${iconButton('menu', 'Open menu', 'menu', 'mobile-menu-trigger')}
+    <nav class="primary-nav" aria-label="Primary">
+      <a class="eyebrow ${path === '/' ? 'active' : ''}" href="/">Home</a>
+      <button type="button" class="eyebrow shop-toggle ${path.startsWith('/collections') ? 'active' : ''}" data-action="shop-menu" aria-expanded="false" aria-controls="shop-menu">Shop all ${icon('chevron')}</button>
+      <a class="eyebrow ${path.startsWith('/journal') ? 'active' : ''}" href="/journal">Journal</a>
+      <div id="shop-menu" class="shop-menu" hidden>
+        <div class="shop-menu-heading"><div><p class="eyebrow">Find your detail</p><p class="shop-menu-title">The jewellery edit</p></div>
+        <a class="eyebrow text-link" href="/collections/all">View all pieces</a></div>
+        <nav class="shop-menu-grid" aria-label="Shop categories">${categories.map(([slug, title, subtitle]) => `
+          <a href="/collections/${slug}"><img src="${image('category-' + slug + '.svg')}" alt="">
+          <span class="menu-category-title">${title}</span><span class="eyebrow menu-category-subtitle">${subtitle}</span></a>`).join('')}</nav>
+      </div>
+    </nav>
+    <a class="wordmark" href="/"><span>Dazzling Darlings</span><span class="eyebrow">Jewellery atelier · India</span></a>
+    <div class="header-actions">
+      ${iconButton('search', 'Search', 'search')}
+      <a href="/account" class="icon-button account-icon" aria-label="Account">${icon('person')}</a>
+      <a href="/wishlist" class="icon-button wishlist-icon" aria-label="Wishlist">${icon('heart')}</a>
+      <button type="button" class="icon-button bag-icon" data-action="bag" aria-label="Open bag, ${bagCount()} items">${icon('bag')}<sup>${bagCount()}</sup></button>
+    </div>
+  </div>`;
+
+  const footerColumns = [
+    ['Shop', [['All pieces', '/collections/all'], ...categories.map(([slug, name]) => [name, '/collections/' + slug]), ['Gifting', '/pages/gifting']]],
+    ['Atelier', [['About', '/pages/about'], ['Journal', '/journal'], ['Care', '/pages/care']]],
+    ['Help', [['FAQ', '/pages/faq'], ['Shipping', '/pages/shipping'], ['Contact', '/pages/contact'], ['Privacy', '/pages/privacy'], ['Terms', '/pages/terms']]]
+  ];
+  footer.innerHTML = `<div class="wrap footer-grid"><div>${newsletterForm()}</div>
+    ${footerColumns.map(([title, links]) => `<div><p class="eyebrow">${title}</p><ul>
+      ${links.map(([label, href]) => `<li><a href="${href}">${label}</a></li>`).join('')}
+    </ul></div>`).join('')}</div>`;
+}
+
+function heading(title, eyebrow, right = '') {
+  return `<div class="section-heading reveal"><div><p class="eyebrow">${eyebrow}</p><h2>${title}</h2></div>${right}</div>`;
+}
+
+function productCard(product) {
+  const saved = state.wishlist.has(product.slug);
+  return `<article class="product-card">
+    <div class="product-card-image">
+      <a href="${pathFor(product.slug)}" aria-label="${product.name}"><img src="${product.image}" alt="${product.name}" loading="lazy" width="500" height="625"></a>
+      <button type="button" class="icon-button product-save" data-action="wishlist" data-slug="${product.slug}" aria-label="${saved ? 'Remove from' : 'Add to'} wishlist" aria-pressed="${saved}">${icon('heart')}</button>
+    </div>
+    <a class="product-card-name" href="${pathFor(product.slug)}">${product.name}</a>
+    <p class="product-card-price">${price(product.price)}</p>
+  </article>`;
+}
+
+function productGrid(items) {
+  return `<div class="product-grid">${items.map(productCard).join('')}</div>`;
+}
+
+function categoryTiles() {
+  return `<div class="category-grid">${categories.map(([slug, title, subtitle]) => `
+    <a class="category-tile" href="/collections/${slug}"><img src="${image('category-' + slug + '.svg')}" alt="" loading="lazy" width="400" height="500"><span>${title}</span><small class="eyebrow">${subtitle}</small></a>`).join('')}</div>`;
+}
+
+function faqList() {
+  return `<div class="faq-list">${faqs.map(([question, answer]) => `
+    <details><summary>${question}${icon('chevron')}</summary><div class="faq-answer"><p>${answer}</p></div></details>`).join('')}</div>`;
+}
+
+function campaign() {
+  return `<section class="campaign" aria-label="Campaign" aria-roledescription="carousel">
+    <div class="campaign-inner">
+      <div class="campaign-stage">
+        ${cuts.map((cut, i) => `<figure class="campaign-cut cut-${i}" role="group" aria-roledescription="slide" aria-label="${i + 1} of 3: ${cut.name}" aria-hidden="true">
+          <img src="${image(cut.image)}" alt="${cut.alt}" width="1080" height="1350" ${i === 0 ? 'fetchpriority="high"' : 'loading="lazy"'}>
+          ${i === 0 ? '<p class="eyebrow image-eyebrow">Dazzling Darlings · Campaign 01</p>' + linkButton('Shop Earrings ' + icon('arrow'), '/collections/earrings', 'hero-earrings eyebrow') : ''}
+        </figure>`).join('')}
+        <div class="viewfinder" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        <div class="campaign-arrows">
+          ${iconButton('previous', 'Previous campaign cut', 'previous')}
+          ${iconButton('next', 'Next campaign cut', 'next')}
+        </div>
+        <p class="eyebrow campaign-disclaimer">AI campaign imagery · not catalogue photography</p>
+      </div>
+      <div class="campaign-copy">
+        <div class="campaign-meta eyebrow"><span>Dazzling Darlings · Campaign 01</span><span data-cut-number></span></div>
+        <div class="campaign-body">
+          <p class="campaign-tag" data-cut-tag></p>
+          <h1><span class="sr-only">Made to be noticed. Styled to be you.</span><span class="campaign-lines" aria-hidden="true"></span></h1>
+          <p class="campaign-description">Statement cuffs, sculpted bangles and earrings with presence, chosen for women who wear their jewellery first and the outfit second.</p>
+          ${linkButton('Shop the edit ' + icon('arrow'), '/collections/all')}
+        </div>
+        <div class="campaign-controls">
+          <ol aria-label="Choose campaign cut">${cuts.map((cut, i) => `
+            <li><button type="button" class="eyebrow cut-button" data-action="cut" data-index="${i}" aria-label="Show cut ${i + 1}: ${cut.name}"><span class="cut-track"><i></i></span>0${i + 1} ${cut.name}</button></li>`).join('')}</ol>
+          ${iconButton('motion', 'Pause campaign', 'pause')}
+        </div>
+      </div>
+    </div>
+  </section>
+  <div class="ticker"><div>${Array.from({ length: 4 }, (_, i) => `<span ${i ? 'aria-hidden="true"' : ''}>Waterproof and Anti-Tarnish Gold Plated Jewellery <b>/</b></span>`).join('')}</div></div>`;
+}
+
+function eventsSection() {
+  const entries = [
+    ['event-diwali-2025.webp', 'Boutique stall display with a branded cloth and handwritten notes', '14th–18th October 2025', 'Diwali Carnival', 'Max Hospital Dehradun'],
+    ['event-diwali-2026.webp', 'Jewellery stall at the Diwali Carnival at Max Hospital, Dehradun', '2–6 November 2026', 'Diwali Carnival', 'Max Hospital, Dehradun'],
+    ['event-halloween.webp', 'Jewellery stall at Halloween Fest in Dehradun', '31 October 2026', 'Halloween Fest', 'Punnya The Experiential School, Dehradun']
+  ];
+  return `<section class="events-section" aria-label="Dazzling IRL"><div class="wrap">${heading('Dazzling IRL', 'Find us in person')}
+    <div class="event-grid">${entries.map(([src, alt, date, title, venue], index) => `
+      <figure class="event-card ${index === 0 ? 'event-lead' : ''} reveal"><img src="${image(src)}" alt="${alt}" loading="lazy">
+        <figcaption><p class="eyebrow">${date}</p><h3>${title}</h3><p>${venue}</p></figcaption>
+      </figure>`).join('')}</div>
+  </div></section>`;
+}
+
+function reviewList() {
+  const stored = load('reviews', []);
+  const reviews = Array.isArray(stored) ? stored : [];
+  if (!reviews.length) {
+    return '<div class="reviews-empty"><p>No reviews yet.</p><button type="button" class="button button-wine" data-action="review">Write the first review</button></div>';
+  }
+  return `<div class="review-grid">${reviews.map(review => `<article>
+    <p class="review-stars" aria-label="${Number(review.rating)} out of 5 stars">${'★'.repeat(Math.min(5, Math.max(0, Number(review.rating))))}</p>
+    <p>${escapeHtml(review.message)}</p><p class="eyebrow">${escapeHtml(review.name)} · Local preview</p>
+  </article>`).join('')}</div>`;
+}
+
+function home() {
+  return `${campaign()}
+    <section class="wrap section new-arrivals" aria-label="New Arrivals">
+      ${heading('New Arrivals', 'Recently added to the edit')}
+      ${productGrid(products.filter(product => product.newest).slice(0, 4))}
+      <div class="section-end">${linkButton('View all new arrivals ' + icon('arrow'), '/collections/new-in?sort=newest', 'eyebrow text-link')}</div>
+    </section>
+    <section class="wrap home-category section" aria-label="Shop by category">
+      ${heading('SHOP BY CATEGORY', 'Explore by style')}${categoryTiles()}
+    </section>
+    <section class="wrap section best-sellers" aria-label="Best Sellers">
+      ${heading('Best Sellers', 'Chosen for the edit', linkButton('View all', '/collections/bestsellers', 'eyebrow text-link'))}
+      ${productGrid(bestSellers.map(slug => lookup.get(slug)).filter(Boolean))}
+    </section>
+    <section class="wrap atelier-section">
+      <a class="atelier-photo reveal" href="/pages/about"><img src="${image('atelier-portrait.webp')}" alt="Portrait of a woman wearing a gold pendant" loading="lazy" width="915" height="1200"><span class="eyebrow">The atelier</span></a>
+      <div class="atelier-copy reveal"><p class="eyebrow">The atelier</p>${icon('diamond')}
+      <p>We think fine taste should not require a fine-jewellery budget. So we edit hard, keep the line small, and design every piece to be worn <em>more than once.</em></p>
+      ${linkButton('Read our story', '/pages/about', 'eyebrow text-link')}</div>
+    </section>
+    <section class="home-reviews" aria-label="Reviews"><div class="wrap">
+      ${heading('REVIEWS', 'A little word from our community', '<button type="button" class="button button-white" data-action="review">Write a review</button>')}
+      <div id="home-review-list">${reviewList()}</div>
+    </div></section>
+    <section class="wrap section home-faq" aria-label="FAQs">
+      ${heading('FAQS', 'Good to know', linkButton('All questions', '/pages/faq', 'eyebrow text-link'))}${faqList()}
+    </section>
+    ${eventsSection()}
+    <section class="wrap newsletter-section"><div class="reveal"><p class="eyebrow">First to know</p><p class="newsletter-title">Hear when the atelier opens.</p>${newsletterForm()}</div></section>`;
+}
+
+const sortOptions = [
+  ['featured', 'Featured'], ['newest', 'Newest'], ['price-asc', 'Price, low to high'],
+  ['price-desc', 'Price, high to low'], ['name', 'Name, A to Z']
+];
+
+function collection(slug) {
+  const params = currentRoute().searchParams;
+  state.filter = {
+    slug, query: params.get('q') || '', type: params.get('type') || '', finish: params.get('finish') || '',
+    min: readPrice(params.get('min'), 0), max: readPrice(params.get('max'), 1000),
+    sort: sortOptions.some(([value]) => value === params.get('sort')) ? params.get('sort') : 'featured'
+  };
+  const { query, type, finish, min, max, sort } = state.filter;
+  const title = ({ all: 'Explore Our Collection', 'new-in': 'New Arrivals', bestsellers: 'Best Sellers' })[slug] || categoryName(slug);
+  const option = (value, label, current) => `<option value="${value}" ${value === current ? 'selected' : ''}>${label}</option>`;
+  return `<div class="wrap collection-page">
+    <nav class="breadcrumb"><a href="/">Home</a><span>/</span><a href="/collections/all">Shop</a>${slug === 'all' ? '' : '<span>/</span><span>' + title + '</span>'}</nav>
+    <h1>${title}</h1><p class="page-intro">A considered edit of artificial jewellery for women, photographed by the atelier.</p>
+    <form class="filters" data-form="filters" aria-label="Filter products">
+      <input name="query" type="search" aria-label="Search" placeholder="Search" value="${escapeHtml(query)}">
+      <select name="type" aria-label="Type">${option('', 'All types', type)}${categories.map(([value, label]) => option(value, label, type)).join('')}</select>
+      <select name="finish" aria-label="Finish">${option('', 'Any finish', finish)}${option('gold', 'Gold tone', finish)}${option('silver', 'Silver tone', finish)}</select>
+      <label class="range-label"><span data-min>From ${price(min)}</span><input aria-label="Minimum price" type="range" name="min" min="0" max="1000" step="1" value="${min}"></label>
+      <label class="range-label"><span data-max>To ${price(max)}</span><input aria-label="Maximum price" type="range" name="max" min="0" max="1000" step="1" value="${max}"></label>
+      <select name="sort" aria-label="Sort">${sortOptions.map(([value, label]) => option(value, label, sort)).join('')}</select>
+      <div class="filter-status"><span id="result-count" role="status"></span><button type="reset" class="eyebrow text-link">Reset</button></div>
+    </form>
+    <div id="collection-results"></div>
+  </div>`;
+}
+
+function readPrice(value, fallback) {
+  return value !== null && /^\d+$/.test(value) ? Math.min(1000, Number(value)) : fallback;
+}
+
+function results() {
+  const { slug, query, type, finish, min, max, sort } = state.filter;
+  const terms = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
+  const all = products.filter(product => {
+    const belongs = slug === 'all' || (slug === 'new-in' && product.newest) ||
+      (slug === 'bestsellers' && bestSellers.includes(product.slug)) || product.category === slug;
+    const text = [product.name, product.description, product.finish, product.category].join(' ').toLowerCase();
+    return belongs && (!type || product.category === type) && (!finish || product.finish === finish) &&
+      product.price >= min && product.price <= max && terms.every(term => text.includes(term));
+  });
+  if (sort === 'newest') all.sort((a, b) => Number(b.newest) - Number(a.newest));
+  if (sort === 'price-asc') all.sort((a, b) => a.price - b.price);
+  if (sort === 'price-desc') all.sort((a, b) => b.price - a.price);
+  if (sort === 'name') all.sort((a, b) => a.name.localeCompare(b.name));
+  document.querySelector('#result-count').textContent = all.length + (all.length === 1 ? ' piece' : ' pieces');
+  document.querySelector('#collection-results').innerHTML = all.length ? productGrid(all) : `
+    <div class="empty-box"><h2>No pieces found.</h2><p>Try another search or clear your filters.</p>
+    <button type="button" data-action="reset-filters" class="button button-outline">Reset filters</button></div>`;
+}
+
+function productPage(product) {
+  const saved = state.wishlist.has(product.slug);
+  const similar = products.filter(item => item.category === product.category && item.slug !== product.slug).slice(0, 4);
+  return `<div class="wrap product-page">
+    <nav class="breadcrumb"><a href="/">Home</a><span>/</span><a href="/collections/${product.category}">${categoryName(product.category)}</a><span>/</span><span>${product.name}</span></nav>
+    <div class="product-detail">
+      <button type="button" class="product-photo" data-action="photo" data-slug="${product.slug}" aria-label="Enlarge ${product.name}"><img src="${product.image}" alt="${product.name}">${icon('plus')}</button>
+      <div class="product-info"><p class="eyebrow">${categoryName(product.category)}</p><h1>${product.name}</h1>
+        <p class="detail-price">${price(product.price)}</p><p class="description">${product.description}</p>
+        <p class="eyebrow product-finish">Finish · ${product.finish} tone</p>
+        <div class="product-actions">${quantityControl('product-quantity', 1, product.slug)}
+          <button type="button" class="button button-wine" data-action="add-bag" data-slug="${product.slug}">Add to bag</button>
+          <button type="button" class="icon-button detail-save" data-action="wishlist" data-slug="${product.slug}" aria-label="${saved ? 'Remove from' : 'Add to'} wishlist" aria-pressed="${saved}">${icon('heart')}</button>
+        </div>
+        <div class="faq-list">
+          <details><summary>Details${icon('chevron')}</summary><div class="faq-answer"><p>${product.description}</p></div></details>
+          <details><summary>Care${icon('chevron')}</summary><div class="faq-answer"><p>Keep individual pieces in a soft pouch. See our <a href="/pages/care">care notes</a>.</p></div></details>
+          <details><summary>Delivery & returns${icon('chevron')}</summary><div class="faq-answer"><p>See <a href="/pages/shipping">shipping and returns</a> for current preview information.</p></div></details>
+        </div>
+      </div>
+    </div>
+    ${similar.length ? '<section class="section">' + heading('Wear it with', 'The edit') + productGrid(similar) + '</section>' : ''}
+  </div>`;
+}
+
+function quantityControl(action, count, slug) {
+  return `<div class="quantity" aria-label="Quantity">
+    <button type="button" data-action="${action}" data-slug="${slug}" data-change="-1" aria-label="Decrease quantity" ${action === 'product-quantity' && count === 1 ? 'disabled' : ''}>${icon('minus')}</button>
+    <output aria-live="polite">${count}</output>
+    <button type="button" data-action="${action}" data-slug="${slug}" data-change="1" aria-label="Increase quantity" ${count >= 99 ? 'disabled' : ''}>${icon('plus')}</button>
+  </div>`;
+}
+
+function emptyState(title, text, art = 'category-rings.svg') {
+  return `<div class="empty-state"><img src="${image(art)}" alt=""><p>${title}</p><small>${text}</small>${linkButton('Browse the edit', '/collections/all')}</div>`;
+}
+
+function bagItems() {
+  return Object.entries(state.bag).map(([slug, count]) => {
+    const product = lookup.get(slug);
+    return `<article class="bag-item"><a href="${pathFor(slug)}"><img src="${product.image}" alt="${product.name}"></a>
+      <div><a class="bag-product-name" href="${pathFor(slug)}">${product.name}</a><p>${price(product.price * count)}</p>
+      ${quantityControl('bag-quantity', count, slug)}
+      <button type="button" class="text-link remove-item" data-action="remove-bag" data-slug="${slug}">Remove</button></div></article>`;
+  }).join('');
+}
+
+function renderBag() {
+  bagDialog.innerHTML = `<div class="drawer-frame"><div class="drawer-heading"><p class="eyebrow">Your bag · ${bagCount()}</p>${iconButton('close', 'Close bag', 'close')}</div>
+    ${bagCount() ? `<div class="bag-items">${bagItems()}</div><div class="bag-total"><div><span>Subtotal</span><strong>${price(subtotal())}</strong></div>
+    ${linkButton('View bag', '/cart', 'button button-outline')}${linkButton('Checkout', '/checkout')}</div>` :
+    emptyState('An empty bag, for now.', 'Begin with a single piece, or build a stack of three.')}
+  </div>`;
+}
+
+function cartPage() {
+  return `<section class="wrap simple-page"><p class="eyebrow">Saved on this device</p><h1>Your bag</h1>
+    ${bagCount() ? `<div class="cart-grid"><div class="bag-items">${bagItems()}</div>
+    <div class="bag-total"><div><span>Subtotal</span><strong>${price(subtotal())}</strong></div>${linkButton('Checkout', '/checkout')}</div></div>` :
+    emptyState('Nothing here yet.', 'Pieces you add will wait for you here.')}</section>`;
+}
+
+function wishlistPage() {
+  return `<section class="wrap simple-page"><p class="eyebrow">Saved on this device</p><h1>Wishlist</h1>
+    ${state.wishlist.size ? productGrid([...state.wishlist].map(slug => lookup.get(slug))) :
+    emptyState('Nothing saved, yet.', 'Save a piece you’d like to come back to.', 'category-earrings.svg')}</section>`;
+}
+
+function accountPage() {
+  return `<section class="wrap simple-page account-page"><p class="eyebrow">Account</p><h1>Not connected</h1>
+    <p class="page-intro">Your bag and wishlist are saved in this browser during the preview. Customer accounts and order history open when the atelier launches.</p>
+    <div class="account-grid"><a href="/cart"><strong>${bagCount()}</strong><span>In your bag</span></a><a href="/wishlist"><strong>${state.wishlist.size}</strong><span>Saved pieces</span></a></div></section>`;
+}
+
+function checkoutPage() {
+  return `<section class="wrap simple-page account-page"><p class="eyebrow">Checkout</p><h1>Not open, yet.</h1>
+    <p class="page-intro">Payments are awaiting setup. Your bag stays saved on this device until checkout opens.</p>
+    <button class="button button-wine" type="button" disabled>Place order · Unavailable</button>
+    <div class="checkout-newsletter"><p>Be told when checkout opens.</p>${newsletterForm()}</div>
+    ${linkButton('Back to bag', '/cart', 'text-link eyebrow')}</section>`;
+}
+
+function infoPage(page, slug) {
+  const form = `<form data-form="contact" class="field-form"><label>Name<input name="name" autocomplete="name" required maxlength="120"></label>
+    <label>Email<input name="email" type="email" autocomplete="email" required maxlength="254"></label>
+    <label>Message<textarea name="message" required maxlength="3000" rows="5"></textarea></label><button type="submit" class="button button-wine">Send message</button></form>`;
+  return `<article class="wrap info-page"><p class="eyebrow">${page.label}</p><h1>${page.title}</h1><div class="info-grid">
+    <figure class="study"><img src="${image(page.image)}" alt="Illustrated jewellery study"><figcaption class="eyebrow">Study · illustrative</figcaption></figure>
+    <div class="prose">${(page.paragraphs || []).map(paragraph => `<p>${paragraph}</p>`).join('')}
+    ${page.definitions ? '<dl>' + page.definitions.map(label => `<div><dt>${label}</dt><dd>Awaiting confirmation</dd></div>`).join('') + '</dl>' : ''}
+    ${slug === 'faq' ? faqList() : ''}
+    ${slug === 'contact' ? form : ''}
+    ${slug === 'gifting' ? '<div class="inline-links">' + linkButton('Browse the edit', '/collections/all') + linkButton('Read the gifting note', '/journal/a-gift-that-fits', 'eyebrow text-link') + '</div>' : ''}
+    </div></div></article>`;
+}
+
+function journalPage() {
+  return `<section class="wrap journal-page"><p class="eyebrow">The journal</p><h1>Notes on wearing it well</h1>
+    <div class="journal-grid">${articles.map((article, i) => `<a class="journal-card ${i === 0 ? 'journal-lead' : ''}" href="/journal/${article.slug}">
+      <img src="${image(article.image)}" alt="Illustrated jewellery study" width="400" height="500">
+      <div><p class="eyebrow">${article.label}</p><h2>${article.title}</h2><p>${article.intro}</p>
+      ${i === 0 ? '<span class="eyebrow text-link">Read ' + icon('arrow') + '</span>' : ''}</div></a>`).join('')}</div></section>`;
+}
+
+function articlePage(article) {
+  const next = articles[(articles.indexOf(article) + 1) % articles.length];
+  return `<article class="wrap article-page"><p class="eyebrow"><a href="/journal">Journal</a> / ${article.label}</p>
+    <h1>${article.title}</h1><p class="page-intro">${article.intro}</p>
+    <div class="info-grid"><figure class="study"><img src="${image(article.image)}" alt="Illustrated jewellery study"><figcaption class="eyebrow">Editorial study · illustrative</figcaption></figure>
+    <div class="prose">${article.paragraphs.map(paragraph => `<p>${paragraph}</p>`).join('')}
+    <a class="next-article" href="/journal/${next.slug}"><span class="eyebrow">Next note</span><strong>${next.title}</strong></a></div></div></article>`;
+}
+
+function notFound() {
+  return `<section class="wrap simple-page"><p class="eyebrow">404</p><h1>Off the beaten path.</h1>
+    <p class="page-intro">We couldn’t find this page.</p>${linkButton('Back to the atelier', '/')}</section>`;
+}
+
+function render({ keepScroll = false } = {}) {
+  clearTimeout(state.campaignTimer);
+  revealObserver?.disconnect();
+  state.quantity = 1;
+  state.filter = null;
+  renderShell();
+  const [area, slug] = currentRoute().pathname.split('/').filter(Boolean);
+  let markup;
+  let title;
+  if (!area) {
+    state.cut = 0;
+    markup = home();
+  } else if (area === 'collections' && ['all', 'new-in', 'bestsellers', ...categories.map(category => category[0])].includes(slug)) {
+    markup = collection(slug);
+  } else if (area === 'products' && lookup.has(slug)) {
+    markup = productPage(lookup.get(slug));
+  } else if (area === 'pages' && Object.hasOwn(pages, slug)) {
+    markup = infoPage(pages[slug], slug);
+  } else if (area === 'journal') {
+    const article = articles.find(item => item.slug === slug);
+    markup = slug ? (article ? articlePage(article) : notFound()) : journalPage();
+  } else if (area === 'cart') markup = cartPage();
+  else if (area === 'wishlist') markup = wishlistPage();
+  else if (area === 'account') markup = accountPage();
+  else if (area === 'checkout') markup = checkoutPage();
+  else markup = notFound();
+  main.innerHTML = markup;
+  title = main.querySelector('h1')?.textContent;
+  document.title = title && area ? title + ' · Dazzling Darlings' : 'Dazzling Darlings · Jewellery Atelier';
+  if (!area) setCut(0, true);
+  if (state.filter) results();
+  if (!keepScroll) window.scrollTo(0, 0);
+  revealObserver = new IntersectionObserver(entries => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        entry.target.classList.add('is-revealed');
+        revealObserver.unobserve(entry.target);
+      }
+    });
+  }, { threshold: 0.08 });
+  if (!reducedMotion.matches) main.querySelectorAll('.reveal').forEach(node => {
+    node.classList.add('will-reveal');
+    revealObserver.observe(node);
+  });
+}
+
+function setCut(index, initial = false, preserveImage = false) {
+  const campaign = main.querySelector('.campaign');
+  if (!campaign) return;
+  clearTimeout(state.campaignTimer);
+  const previous = state.cut;
+  state.cut = (index + cuts.length) % cuts.length;
+  const cut = cuts[state.cut];
+  if (!preserveImage) {
+    campaign.querySelectorAll('.campaign-cut').forEach((frame, i) => {
+      frame.classList.toggle('is-active', i === state.cut);
+      frame.classList.toggle('is-prior', !initial && i === previous && i !== state.cut);
+      frame.classList.toggle('is-first', initial && i === state.cut);
+      frame.setAttribute('aria-hidden', String(i !== state.cut));
+      frame.querySelectorAll('a').forEach(link => { link.tabIndex = i === state.cut ? 0 : -1; });
+    });
+    campaign.querySelector('[data-cut-number]').textContent = '0' + (state.cut + 1) + ' / 03';
+    campaign.querySelector('[data-cut-tag]').textContent = 'Cut 0' + (state.cut + 1) + ' · ' + cut.label;
+    campaign.querySelector('.campaign-lines').innerHTML = `<span>${cut.line}</span><em>${cut.accent}</em>`;
+  }
+  campaign.classList.toggle('is-paused', state.paused);
+  campaign.querySelectorAll('.cut-button').forEach((button, i) => {
+    if (i === state.cut) button.setAttribute('aria-current', 'true');
+    else button.removeAttribute('aria-current');
+    button.classList.toggle('is-past', i < state.cut);
+    button.querySelector('.cut-track').innerHTML = '<i></i>';
+  });
+  const motion = campaign.querySelector('[data-action="motion"]');
+  motion.setAttribute('aria-label', state.paused ? 'Play campaign' : 'Pause campaign');
+  motion.setAttribute('aria-pressed', String(state.paused));
+  motion.innerHTML = icon(state.paused ? 'play' : 'pause');
+  if (!state.paused) state.campaignTimer = setTimeout(() => setCut(state.cut + 1), cutDuration);
+}
+
+function notify(message) {
+  const toast = document.querySelector('#toast');
+  toast.textContent = message;
+  toast.classList.add('is-visible');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove('is-visible'), 3200);
+}
+
+function showDialog(dialog) {
+  closeShopMenu();
+  if (!dialog.open) dialog.showModal();
+}
+
+function closeShopMenu() {
+  const menu = header.querySelector('#shop-menu');
+  if (menu) menu.hidden = true;
+  header.querySelector('[data-action="shop-menu"]')?.setAttribute('aria-expanded', 'false');
+}
+
+function searchOverlay() {
+  searchDialog.innerHTML = `<div class="search-frame"><div class="search-heading"><p class="eyebrow">Search the atelier</p>${iconButton('close', 'Close search', 'close')}</div>
+    <form data-form="search" class="search-form"><input type="search" name="query" placeholder="Hoops, pearls, a gift for her..." aria-label="Search the atelier" autofocus><button type="submit" class="eyebrow">Find</button></form>
+    <div class="search-suggestions">${['Cuff', 'Bangle', 'Bracelet', 'Earrings', 'Studs'].map(query => `<button type="button" data-action="suggestion" data-query="${query}">${query}</button>`).join('')}</div>
+    <div id="search-preview"></div></div>`;
+  showDialog(searchDialog);
+}
+
+function mobileMenu() {
+  menuDialog.innerHTML = `<div class="drawer-frame">
+    <div class="drawer-heading"><p class="eyebrow">Dazzling Darlings</p>${iconButton('close', 'Close menu', 'close')}</div>
+    <nav class="mobile-navigation"><a href="/">Home</a><a href="/collections/all">Shop all</a>
+      <div>${categories.map(([slug, label]) => `<a href="/collections/${slug}">${label}</a>`).join('')}</div>
+      <a href="/journal">Journal</a><a href="/account">Account</a><a href="/wishlist">Wishlist</a>
+    </nav></div>`;
+  showDialog(menuDialog);
+}
+
+function reviewOverlay() {
+  reviewDialog.innerHTML = `<div class="review-form-frame"><div class="drawer-heading"><h2>Write a review</h2>${iconButton('close', 'Close review', 'close')}</div>
+    <form class="field-form" data-form="review"><label>Name<input name="name" required maxlength="100"></label>
+    <label>Rating<select name="rating" required>${[5, 4, 3, 2, 1].map(n => `<option value="${n}">${n} ${n === 1 ? 'star' : 'stars'}</option>`).join('')}</select></label>
+    <label>Review<textarea name="message" rows="4" required maxlength="1200"></textarea></label>
+    <button type="submit" class="button button-wine">Submit review</button></form></div>`;
+  showDialog(reviewDialog);
+}
+
+function go(url) {
+  document.querySelectorAll('dialog[open]').forEach(dialog => dialog.close());
+  if (currentRoute().href !== url.href) writeRoute(url);
+  render();
+  main.focus({ preventScroll: true });
+}
+
+function searchFor(query) {
+  const url = new URL('/collections/all', routeOrigin);
+  if (query.trim()) url.searchParams.set('q', query.trim());
+  go(url);
+}
+
+function updateFilter(form, field) {
+  const data = new FormData(form);
+  const min = form.elements.min;
+  const max = form.elements.max;
+  if (Number(min.value) > Number(max.value)) {
+    if (field === 'min') max.value = min.value;
+    else min.value = max.value;
+  }
+  Object.assign(state.filter, {
+    query: String(data.get('query')), type: String(data.get('type')), finish: String(data.get('finish')),
+    min: Number(min.value), max: Number(max.value), sort: String(data.get('sort'))
+  });
+  form.querySelector('[data-min]').textContent = 'From ' + price(state.filter.min);
+  form.querySelector('[data-max]').textContent = 'To ' + price(state.filter.max);
+  const params = new URLSearchParams();
+  const values = { q: state.filter.query, type: state.filter.type, finish: state.filter.finish,
+    min: state.filter.min || '', max: state.filter.max === 1000 ? '' : state.filter.max,
+    sort: state.filter.sort === 'featured' ? '' : state.filter.sort };
+  Object.entries(values).forEach(([key, value]) => { if (value !== '') params.set(key, value); });
+  const url = currentRoute();
+  url.search = params.toString();
+  writeRoute(url, true);
+  results();
+}
+
+function updateBag(slug, count) {
+  const focused = document.activeElement;
+  const action = focused?.dataset.action;
+  const change = focused?.dataset.change;
+  if (count <= 0) delete state.bag[slug];
+  else state.bag[slug] = Math.min(99, count);
+  save('bag', state.bag);
+  if (currentRoute().pathname === '/cart') main.innerHTML = cartPage();
+  const button = header.querySelector('[data-action="bag"]');
+  button.querySelector('sup').textContent = bagCount();
+  button.setAttribute('aria-label', 'Open bag, ' + bagCount() + ' items');
+  if (bagDialog.open) renderBag();
+  if (action && ['bag-quantity', 'remove-bag'].includes(action)) {
+    const container = bagDialog.open ? bagDialog : main;
+    const same = [...container.querySelectorAll('[data-action="' + action + '"]')].find(item => item.dataset.slug === slug && item.dataset.change === change);
+    (same || container.querySelector('.bag-item button, .drawer-heading button, .empty-state a'))?.focus();
+  }
+}
+
+document.addEventListener('click', event => {
+  const target = event.target instanceof Element ? event.target : null;
+  if (!target) return;
+  const button = target.closest('button[data-action]');
+  if (!target.closest('.primary-nav')) closeShopMenu();
+  if (button) {
+    const { action, slug, change, index, query } = button.dataset;
+    if (action === 'shop-menu') {
+      const menu = header.querySelector('#shop-menu');
+      menu.hidden = !menu.hidden;
+      button.setAttribute('aria-expanded', String(!menu.hidden));
+    }
+    if (action === 'menu') mobileMenu();
+    if (action === 'search') searchOverlay();
+    if (action === 'bag') { renderBag(); showDialog(bagDialog); }
+    if (action === 'review') reviewOverlay();
+    if (action === 'close') button.closest('dialog').close();
+    if (action === 'previous') setCut(state.cut - 1);
+    if (action === 'next') setCut(state.cut + 1);
+    if (action === 'cut') setCut(Number(index));
+    if (action === 'motion') { state.paused = !state.paused; setCut(state.cut, false, true); }
+    if (action === 'suggestion') searchFor(query);
+    if (action === 'reset-filters') main.querySelector('.filters')?.reset();
+    if (action === 'photo' && lookup.has(slug)) {
+      const product = lookup.get(slug);
+      photoDialog.innerHTML = iconButton('close', 'Close enlarged image', 'close') + `<img src="${product.image}" alt="${product.name}">`;
+      showDialog(photoDialog);
+    }
+    if (action === 'wishlist' && lookup.has(slug)) {
+      const selected = !state.wishlist.has(slug);
+      if (selected) state.wishlist.add(slug);
+      else state.wishlist.delete(slug);
+      save('wishlist', [...state.wishlist]);
+      if (currentRoute().pathname === '/wishlist') main.innerHTML = wishlistPage();
+      document.querySelectorAll('[data-action="wishlist"][data-slug="' + slug + '"]').forEach(toggle => {
+        toggle.setAttribute('aria-pressed', String(selected));
+        toggle.setAttribute('aria-label', (selected ? 'Remove from' : 'Add to') + ' wishlist');
+      });
+      notify(selected ? 'Saved to your wishlist.' : 'Removed from your wishlist.');
+    }
+    if (action === 'product-quantity') {
+      state.quantity = Math.max(1, Math.min(99, state.quantity + Number(change)));
+      const control = button.closest('.quantity');
+      control.querySelector('output').textContent = state.quantity;
+      control.querySelector('[data-change="-1"]').disabled = state.quantity === 1;
+      control.querySelector('[data-change="1"]').disabled = state.quantity === 99;
+    }
+    if (action === 'add-bag' && lookup.has(slug)) {
+      updateBag(slug, (state.bag[slug] || 0) + state.quantity);
+      renderBag();
+      showDialog(bagDialog);
+      notify('Added to your bag.');
+    }
+    if (action === 'bag-quantity' && lookup.has(slug)) updateBag(slug, (state.bag[slug] || 0) + Number(change));
+    if (action === 'remove-bag' && lookup.has(slug)) updateBag(slug, 0);
+    return;
+  }
+  if (target.matches('dialog')) target.close();
+  const anchor = target.closest('a[href^="/"], a[href^="#/"]');
+  if (anchor && !event.defaultPrevented && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+    event.preventDefault();
+    go(new URL(anchor.getAttribute('href').replace(/^#/, ''), routeOrigin));
+  }
+});
+
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape') closeShopMenu();
+  if (event.target instanceof Element && event.target.closest('.campaign')) {
+    if (event.key === 'ArrowLeft') setCut(state.cut - 1);
+    if (event.key === 'ArrowRight') setCut(state.cut + 1);
+  }
+});
+
+document.addEventListener('touchstart', event => {
+  if (event.target instanceof Element && event.target.closest('.campaign-stage')) {
+    lastTouch = [event.changedTouches[0].clientX, event.changedTouches[0].clientY];
+  }
+}, { passive: true });
+
+document.addEventListener('touchend', event => {
+  if (!lastTouch) return;
+  const dx = event.changedTouches[0].clientX - lastTouch[0];
+  const dy = event.changedTouches[0].clientY - lastTouch[1];
+  lastTouch = null;
+  if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) setCut(state.cut + (dx < 0 ? 1 : -1));
+}, { passive: true });
+
+document.addEventListener('input', event => {
+  const field = event.target;
+  if (field.form?.dataset.form === 'filters') updateFilter(field.form, field.name);
+  if (field.form?.dataset.form === 'search') {
+    const query = field.value.trim().toLowerCase();
+    const matches = query.length < 2 ? [] : products.filter(product =>
+      (product.name + ' ' + product.category + ' ' + product.description).toLowerCase().includes(query)).slice(0, 4);
+    document.querySelector('#search-preview').innerHTML = !query ? '' : matches.length ?
+      '<div class="search-results">' + matches.map(product => `<a href="${pathFor(product.slug)}"><img src="${product.image}" alt=""><span>${product.name}</span><span>${price(product.price)}</span></a>`).join('') + '</div>' :
+      '<p class="no-search-results">No matching pieces.</p>';
+  }
+});
+
+document.addEventListener('reset', event => {
+  if (event.target.dataset.form !== 'filters') return;
+  event.preventDefault();
+  writeRoute(new URL(currentRoute().pathname, routeOrigin), true);
+  main.innerHTML = collection(state.filter.slug);
+  results();
+  main.querySelector('.filters input[type="search"]').focus({ preventScroll: true });
+});
+
+document.addEventListener('submit', event => {
+  const form = event.target;
+  const type = form.dataset.form;
+  if (!type) return;
+  event.preventDefault();
+  const values = Object.fromEntries(new FormData(form));
+  if (type === 'search') { searchFor(values.query); return; }
+  if (type === 'filters') return;
+  const key = { contact: 'messages', newsletter: 'newsletter', review: 'reviews' }[type];
+  if (!key) return;
+  const existing = load(key, []);
+  const records = Array.isArray(existing) ? existing : [];
+  if (!save(key, [...records, values])) { notify('This browser could not save your entry.'); return; }
+  form.reset();
+  if (type === 'review') {
+    reviewDialog.close();
+    const list = document.querySelector('#home-review-list');
+    if (list) list.innerHTML = reviewList();
+  }
+  notify({ newsletter: 'Email saved in this preview.', contact: 'Message saved in this preview.', review: 'Review saved in this preview.' }[type]);
+});
+
+document.querySelectorAll('dialog').forEach(dialog => {
+  dialog.addEventListener('close', () => {
+    document.documentElement.classList.toggle('dialog-open', Boolean(document.querySelector('dialog[open]')));
+  });
+  new MutationObserver(() => {
+    document.documentElement.classList.toggle('dialog-open', Boolean(document.querySelector('dialog[open]')));
+  }).observe(dialog, { attributes: true, attributeFilter: ['open'] });
+});
+
+reducedMotion.addEventListener('change', event => {
+  if (event.matches) {
+    state.paused = true;
+    setCut(state.cut, false, true);
+  }
+});
+window.addEventListener('popstate', () => {
+  document.querySelectorAll('dialog[open]').forEach(dialog => dialog.close());
+  render();
+});
+if (inFile) {
+  new MutationObserver(() => {
+    document.querySelectorAll('a[href^="/"]').forEach(anchor => {
+      anchor.setAttribute('href', '#' + anchor.getAttribute('href'));
+    });
+  }).observe(document.body, { childList: true, subtree: true });
+}
+render({ keepScroll: true });
