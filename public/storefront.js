@@ -117,6 +117,7 @@ const state = {
   campaignTimer: 0
 };
 let revealObserver;
+let carouselTimer;
 let toastTimer;
 let lastTouch;
 const cutDuration = 6800;
@@ -212,14 +213,44 @@ function productGrid(items) {
   return `<div class="product-grid">${items.map(productCard).join('')}</div>`;
 }
 
-function productCarousel(items, label, id) {
-  return `<div class="product-carousel">
-    <div class="product-grid product-carousel-track" id="${id}" role="region" aria-label="${label} products" tabindex="0">${items.map(productCard).join('')}</div>
-    <div class="product-carousel-controls">
-      <button type="button" class="icon-button" data-action="scroll-products" data-change="-1" aria-label="Previous ${label} products" aria-controls="${id}">${icon('previous')}</button>
-      <button type="button" class="icon-button" data-action="scroll-products" data-change="1" aria-label="Next ${label} products" aria-controls="${id}">${icon('next')}</button>
+function tileCarousel(tiles, label, id, twoRows = false) {
+  return `<div class="tile-carousel">
+    <div class="tile-carousel-track${twoRows ? ' tile-carousel-two-rows' : ''}" id="${id}" role="region" aria-label="${label} tiles" tabindex="0">${tiles.join('')}</div>
+    <div class="tile-carousel-controls">
+      <button type="button" class="icon-button" data-action="toggle-carousel" aria-label="Pause ${label} auto-scroll" aria-controls="${id}">${icon('pause')}</button>
+      <button type="button" class="icon-button" data-action="scroll-tiles" data-change="-1" aria-label="Previous ${label} tiles" aria-controls="${id}">${icon('previous')}</button>
+      <button type="button" class="icon-button" data-action="scroll-tiles" data-change="1" aria-label="Next ${label} tiles" aria-controls="${id}">${icon('next')}</button>
     </div>
   </div>`;
+}
+
+function scrollTileColumn(track, direction) {
+  const card = track.firstElementChild;
+  const end = track.scrollWidth - track.clientWidth;
+  if (!card || end <= 1) return;
+  if (direction > 0 && track.scrollLeft >= end - 1) {
+    track.scrollTo({ left: 0, behavior: 'instant' });
+  } else if (direction < 0 && track.scrollLeft <= 1) {
+    track.scrollTo({ left: end, behavior: 'instant' });
+  } else {
+    const width = card.getBoundingClientRect().width + parseFloat(getComputedStyle(track).columnGap);
+    track.scrollBy({ left: direction * width, behavior: reducedMotion.matches ? 'instant' : 'smooth' });
+  }
+}
+
+function startTileCarousels() {
+  const tracks = [...main.querySelectorAll('.tile-carousel-track')];
+  if (!tracks.length) return;
+  carouselTimer = setInterval(() => {
+    if (document.hidden || reducedMotion.matches || document.querySelector('dialog[open]')) return;
+    for (const track of tracks) {
+      const { top, bottom } = track.getBoundingClientRect();
+      if (top < window.innerHeight && bottom > 0 && !track.dataset.paused &&
+          !track.closest('.tile-carousel').matches(':hover') && !track.matches(':focus-within')) {
+        scrollTileColumn(track, 1);
+      }
+    }
+  }, 5000);
 }
 
 function categoryTile(slug, title, artwork, subtitle = '') {
@@ -232,17 +263,19 @@ function collectionTile(slug, title) {
 }
 
 function categoryTiles() {
-  return `<div class="category-grid">
-    ${categories.map(([slug, title, subtitle]) => categoryTile(slug, title, categoryArt(slug), subtitle)).join('')}
-    ${categoryCollections.map(([slug, title]) => collectionTile(slug, title)).join('')}
-  </div>`;
+  return tileCarousel([
+    ...categories.map(([slug, title, subtitle]) => categoryTile(slug, title, categoryArt(slug), subtitle)),
+    ...categoryCollections.map(([slug, title]) => collectionTile(slug, title))
+  ], 'Shop by Category', 'category-track');
 }
 
 function collectionTiles() {
   if (!featuredCollections.length) return '';
   return `<section class="wrap section" aria-label="Curated collections">
     ${heading('Collections', 'Explore the edits')}
-    <div class="category-grid">${featuredCollections.map(([slug, title]) => collectionTile(slug, title)).join('')}</div>
+    ${featuredCollections.length === 1
+      ? `<div class="category-grid">${collectionTile(...featuredCollections[0])}</div>`
+      : tileCarousel(featuredCollections.map(([slug, title]) => collectionTile(slug, title)), 'Collections', 'collections-track', true)}
   </section>`;
 }
 
@@ -312,10 +345,12 @@ function reviewList() {
 }
 
 function home() {
+  const shownArrivals = new Set(homeFeatured.map(product => product.slug));
+  const arrivals = [...homeFeatured, ...newPieces.filter(product => !shownArrivals.has(product.slug))].slice(0, 10);
   return `${campaign()}
     <section class="wrap section new-arrivals" aria-label="New Arrivals">
       ${heading('New Arrivals', 'Recently added to the edit')}
-      ${productCarousel(homeFeatured.length ? homeFeatured : newPieces.slice(0, 8), 'New Arrivals', 'new-arrivals-track')}
+      ${tileCarousel(arrivals.map(productCard), 'New Arrivals', 'new-arrivals-track', true)}
       <div class="section-end">${linkButton('View all new arrivals ' + icon('arrow'), newArrivalsPath, 'eyebrow text-link')}</div>
     </section>
     <section class="wrap home-category section" aria-label="Shop by category">
@@ -324,7 +359,7 @@ function home() {
     ${collectionTiles()}
     <section class="wrap section best-sellers" aria-label="Best Sellers">
       ${heading('Best Sellers', 'Chosen for the edit', linkButton('View all', '/collections/bestsellers', 'eyebrow text-link'))}
-      ${productCarousel(bestSellers.map(slug => lookup.get(slug)).filter(Boolean), 'Best Sellers', 'best-sellers-track')}
+      ${tileCarousel(bestSellers.map(slug => lookup.get(slug)).filter(Boolean).map(productCard), 'Best Sellers', 'best-sellers-track')}
     </section>
     <section class="wrap atelier-section">
       <a class="atelier-photo reveal" href="/pages/about"><img src="${image('atelier-portrait.webp')}" alt="Portrait of a woman wearing a gold pendant" loading="lazy" width="915" height="1200"><span class="eyebrow">The atelier</span></a>
@@ -537,6 +572,7 @@ function notFound() {
 
 function render({ keepScroll = false } = {}) {
   clearTimeout(state.campaignTimer);
+  clearInterval(carouselTimer);
   revealObserver?.disconnect();
   state.quantity = 1;
   state.photo = 0;
@@ -570,7 +606,10 @@ function render({ keepScroll = false } = {}) {
   main.innerHTML = markup;
   title = main.querySelector('h1')?.textContent;
   document.title = title && area ? title + ' · Dazzling Darlings' : 'Dazzling Darlings · Jewellery Atelier';
-  if (!area) setCut(0, true);
+  if (!area) {
+    setCut(0, true);
+    startTileCarousels();
+  }
   if (state.filter) results();
   if (!keepScroll) window.scrollTo(0, 0);
   revealObserver = new IntersectionObserver(entries => {
@@ -740,13 +779,17 @@ document.addEventListener('click', event => {
       menu.hidden = !open;
       button.setAttribute('aria-expanded', String(open));
     }
-    if (action === 'scroll-products') {
+    if (action === 'scroll-tiles') {
+      scrollTileColumn(document.getElementById(button.getAttribute('aria-controls')), Number(change));
+    }
+    if (action === 'toggle-carousel') {
       const track = document.getElementById(button.getAttribute('aria-controls'));
-      const card = track.firstElementChild;
-      if (card) {
-        const step = card.getBoundingClientRect().width + parseFloat(getComputedStyle(track).columnGap);
-        track.scrollBy({ left: Number(change) * step, behavior: reducedMotion.matches ? 'instant' : 'smooth' });
-      }
+      const paused = !track.dataset.paused;
+      if (paused) track.dataset.paused = 'true';
+      else delete track.dataset.paused;
+      const label = track.getAttribute('aria-label').replace(/ tiles$/, '');
+      button.setAttribute('aria-label', `${paused ? 'Resume' : 'Pause'} ${label} auto-scroll`);
+      button.innerHTML = icon(paused ? 'play' : 'pause');
     }
     if (action === 'menu') mobileMenu();
     if (action === 'search') searchOverlay();
