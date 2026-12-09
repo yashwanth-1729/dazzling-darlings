@@ -55,27 +55,19 @@ const collections = new Map(curatedCollections);
 const pageSize = 24;
 const priceCap = Math.ceil(Math.max(...products.flatMap(p => [p.price, ...(p.variants || []).map(v => v.price)])) / 100) * 100;
 const categoryCovers = {
-  earrings: image('pink-love-huggies.webp'),
-  necklaces: lookup.get('winter-necklace')?.image || image('gold-initial-necklace.webp'),
+  earrings: image('cover-earrings.webp'),
+  necklaces: image('cover-necklaces.webp'),
+  rings: image('cover-rings.webp'),
   bracelets: image('zirconia-clover-bangle.webp'),
-  rings: image('emerald-band.webp'),
   handchains: image('minimal-stone-handchain.webp'),
-  'jewellery-sets': lookup.get('heart-of-emerald-set')?.image
+  anklets: 'https://m.media-amazon.com/images/X/bxt1/M/Gbxt1R8Z8PqHi6P.jpg'
 };
 
 function categoryArt(slug) {
-  return categoryCovers[slug]
-    || products.find(product => product.category === slug && product.inStock)?.image
-    || products.find(product => product.category === slug)?.image;
+  return categoryCovers[slug] || products.find(product => product.category === slug)?.image;
 }
-const homeCategoryCovers = {
-  earrings: 'home-category-earrings.svg',
-  necklaces: 'home-category-necklaces.svg',
-  rings: 'home-category-rings.svg',
-  bracelets: 'home-category-bracelets.svg'
-};
 
-const newPieces = catalogImported ? products.filter(p => p.inStock) : products.filter(p => p.newest);
+const newPieces = catalogImported ? products : products.filter(product => product.newest);
 const homeFeatured = [
   ['victoria-stone-bangle-openable', 'home-victoria-stone-bangle.webp'],
   ['bold-bamboo-bangle', 'home-bold-bamboo-bangle.webp'],
@@ -126,9 +118,9 @@ let toastTimer;
 let lastTouch;
 const cutDuration = 6800;
 const cuts = [
-  { name: 'Portrait', label: 'The Gold Edit', line: 'Made to be', accent: 'noticed.', image: 'campaign-portrait.webp', width: 1080, height: 1350, alt: 'Model in a red leather jacket wearing gold statement earrings' },
-  { name: 'Ear', label: 'The ear', line: 'Styled to', accent: 'be you.', image: 'campaign-ear.webp', width: 900, height: 1200, alt: 'Close campaign crop of a statement earring' },
-  { name: 'Wrist', label: 'The wrist', line: 'Worn bold,', accent: 'worn daily.', image: 'campaign-wrist.webp', width: 1000, height: 1000, alt: 'Close campaign crop of a cuff on the wrist' }
+  { name: 'Portrait', label: 'The Gold Edit', line: 'Made to be', accent: 'noticed.', image: 'atelier-portrait.webp', width: 915, height: 1200, alt: 'Portrait of a woman wearing a gold pendant necklace' },
+  { name: 'Ear', label: 'The ear', line: 'Styled to', accent: 'be you.', image: 'gigi-earcuffs.webp', width: 1254, height: 1254, alt: 'Close-up of a gold ear cuff set with clear stones' },
+  { name: 'Wrist', label: 'The wrist', line: 'Worn bold,', accent: 'worn daily.', image: 'home-bold-bamboo-bangle.webp', width: 850, height: 1062, alt: 'Gold bamboo bangle worn with a cream top and blue jeans' }
 ];
 
 const bagCount = () => Object.values(state.bag).reduce((total, count) => total + count, 0);
@@ -182,7 +174,7 @@ function renderShell() {
     ['Atelier', [['About', '/pages/about'], ['Journal', '/journal'], ['Care', '/pages/care']]],
     ['Help', [['FAQ', '/pages/faq'], ['Shipping', '/pages/shipping'], ['Contact', '/pages/contact'], ['Privacy', '/pages/privacy'], ['Terms', '/pages/terms']]]
   ];
-  footer.innerHTML = `<div class="wrap footer-grid"><div>${newsletterForm()}</div>
+  footer.innerHTML = `<div class="wrap footer-grid">
     ${footerColumns.map(([title, links]) => `<div><p class="eyebrow">${title}</p><ul>
       ${links.map(([label, href]) => `<li><a href="${href}">${label}</a></li>`).join('')}
     </ul></div>`).join('')}</div>`;
@@ -198,7 +190,6 @@ function productCard(product) {
   return `<article class="product-card">
     <div class="product-card-image">
       <a href="${pathFor(product.slug)}" aria-label="${name}"><img src="${escapeHtml(product.image)}" alt="${name}" loading="lazy" width="500" height="625"></a>
-      ${product.inStock ? '' : '<span class="stock-badge eyebrow">Sold out</span>'}
       <button type="button" class="icon-button product-save" data-action="wishlist" data-slug="${product.slug}" aria-label="${saved ? 'Remove from' : 'Add to'} wishlist" aria-pressed="${saved}">${icon('heart')}</button>
     </div>
     <a class="product-card-name" href="${pathFor(product.slug)}">${name}</a>
@@ -215,10 +206,9 @@ function productGrid(items) {
 }
 
 function categoryTiles() {
-  return `<div class="category-grid">${categories.map(([slug, title, subtitle]) => {
-    const cover = homeCategoryCovers[slug];
-    return `<a class="category-tile" href="/collections/${slug}"><img src="${escapeHtml(cover ? image(cover) : categoryArt(slug))}" alt="" loading="lazy" width="400" height="500"><span>${title}</span><small class="eyebrow">${subtitle}</small></a>`;
-  }).join('')}</div>`;
+  return `<div class="category-grid">${categories.map(([slug, title, subtitle]) =>
+    `<a class="category-tile" href="/collections/${slug}"><img src="${escapeHtml(categoryArt(slug))}" alt="" loading="lazy" width="400" height="500"><span>${title}</span><small class="eyebrow">${subtitle}</small></a>`
+  ).join('')}</div>`;
 }
 
 function collectionTiles() {
@@ -226,14 +216,14 @@ function collectionTiles() {
   return `<section class="wrap section" aria-label="Curated collections">
     ${heading('Collections', 'Explore the edits')}
     <div class="category-grid">${curatedCollections.map(([slug, title]) => {
-      const featured = products.find(product => product.inStock && collectionMembership[slug].has(product.sku));
+      const featured = products.find(product => collectionMembership[slug].has(product.sku));
       return `<a class="category-tile" href="/collections/${slug}"><img src="${escapeHtml(featured?.image || categoryArt('rings'))}" alt="" loading="lazy" width="400" height="500"><span>${title}</span></a>`;
     }).join('')}</div></section>`;
 }
 
 function faqList() {
   return `<div class="faq-list">${faqs.map(([question, answer]) => `
-    <details><summary>${question}${icon('chevron')}</summary><div class="faq-answer"><p>${answer}</p></div></details>`).join('')}</div>`;
+    <details><summary>${escapeHtml(question)}${icon('chevron')}</summary><div class="faq-answer">${answer.map(paragraph => `<p>${escapeHtml(paragraph)}</p>`).join('')}</div></details>`).join('')}</div>`;
 }
 
 function campaign() {
@@ -242,14 +232,13 @@ function campaign() {
       <div class="campaign-stage">
         ${cuts.map((cut, i) => `<figure class="campaign-cut cut-${i}" role="group" aria-roledescription="slide" aria-label="${i + 1} of 3: ${cut.name}" aria-hidden="true">
           <img src="${image(cut.image)}" alt="${cut.alt}" width="${cut.width}" height="${cut.height}" ${i === 0 ? 'fetchpriority="high"' : 'loading="lazy"'}>
-          ${i === 0 ? '<p class="eyebrow image-eyebrow">Dazzling Darlings · Campaign 01</p>' + linkButton('Shop Earrings ' + icon('arrow'), '/collections/earrings', 'hero-earrings eyebrow') : ''}
+          ${i === 0 ? '<p class="eyebrow image-eyebrow">Dazzling Darlings · Campaign 01</p>' + linkButton('Shop Necklaces ' + icon('arrow'), '/collections/necklaces', 'hero-earrings eyebrow') : ''}
         </figure>`).join('')}
         <div class="viewfinder" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
         <div class="campaign-arrows">
           ${iconButton('previous', 'Previous campaign cut', 'previous')}
           ${iconButton('next', 'Next campaign cut', 'next')}
         </div>
-        <p class="eyebrow campaign-disclaimer">AI campaign imagery · not catalogue photography</p>
       </div>
       <div class="campaign-copy">
         <div class="campaign-meta eyebrow"><span>Dazzling Darlings · Campaign 01</span><span data-cut-number></span></div>
@@ -278,7 +267,7 @@ function eventsSection() {
   ];
   return `<section class="events-section" aria-label="Dazzling IRL"><div class="wrap">${heading('Dazzling IRL', 'Find us in person')}
     <div class="event-grid">${entries.map(([src, alt, date, title, venue], index) => `
-      <figure class="event-card ${index === 0 ? 'event-lead' : ''} reveal"><img src="${image(src)}" alt="${alt}" loading="lazy">
+      <figure class="event-card ${index === entries.length - 1 ? 'event-follow-up' : ''} reveal"><img src="${image(src)}" alt="${alt}" loading="lazy">
         <figcaption><p class="eyebrow">${date}</p><h3>${title}</h3><p>${venue}</p></figcaption>
       </figure>`).join('')}</div>
   </div></section>`;
@@ -288,7 +277,7 @@ function reviewList() {
   const stored = load('reviews', []);
   const reviews = Array.isArray(stored) ? stored : [];
   if (!reviews.length) {
-    return '<div class="reviews-empty"><p>No reviews yet.</p><button type="button" class="button button-wine" data-action="review">Write the first review</button></div>';
+    return '<div class="reviews-empty"><p>No reviews yet.</p><button type="button" class="button button-white" data-action="review">Write the first review</button></div>';
   }
   return `<div class="review-grid">${reviews.map(review => `<article>
     <p class="review-stars" aria-label="${Number(review.rating)} out of 5 stars">${'★'.repeat(Math.min(5, Math.max(0, Number(review.rating))))}</p>
@@ -338,11 +327,10 @@ function collection(slug) {
   state.filter = {
     slug, query: params.get('q') || '', type: params.get('type') || '', finish: params.get('finish') || '',
     min: readPrice(params.get('min'), 0), max: readPrice(params.get('max'), priceCap),
-    stock: ['in', 'out'].includes(params.get('stock')) ? params.get('stock') : '',
     page: Math.max(1, parseInt(params.get('page'), 10) || 1),
     sort: sortOptions.some(([value]) => value === params.get('sort')) ? params.get('sort') : slug === 'new-in' ? 'newest' : 'featured'
   };
-  const { query, type, finish, min, max, sort, stock } = state.filter;
+  const { query, type, finish, min, max, sort } = state.filter;
   const title = ({ all: 'Explore Our Collection', 'new-in': 'New Arrivals', bestsellers: 'Best Sellers' })[slug] || collections.get(slug) || categoryName(slug);
   const option = (value, label, current) => `<option value="${value}" ${value === current ? 'selected' : ''}>${label}</option>`;
   return `<div class="wrap collection-page">
@@ -352,7 +340,6 @@ function collection(slug) {
       <input name="query" type="search" aria-label="Search" placeholder="Search" value="${escapeHtml(query)}">
       <select name="type" aria-label="Type">${option('', 'All types', type)}${categories.map(([value, label]) => option(value, label, type)).join('')}</select>
       <select name="finish" aria-label="Finish">${option('', 'Any finish', finish)}${option('gold', 'Gold tone', finish)}${option('silver', 'Silver tone', finish)}</select>
-      <select name="stock" aria-label="Availability">${option('', 'All availability', stock)}${option('in', 'In stock', stock)}${option('out', 'Sold out', stock)}</select>
       <label class="range-label"><span data-min>From ${price(min)}</span><input aria-label="Minimum price" type="range" name="min" min="0" max="${priceCap}" step="1" value="${min}"></label>
       <label class="range-label"><span data-max>To ${price(max)}</span><input aria-label="Maximum price" type="range" name="max" min="0" max="${priceCap}" step="1" value="${max}"></label>
       <select name="sort" aria-label="Sort">${sortOptions.map(([value, label]) => option(value, label, sort)).join('')}</select>
@@ -367,14 +354,14 @@ function readPrice(value, fallback) {
 }
 
 function results() {
-  const { slug, query, type, finish, min, max, sort, stock } = state.filter;
+  const { slug, query, type, finish, min, max, sort } = state.filter;
   const terms = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
   const all = products.filter(product => {
     const belongs = slug === 'all' || (slug === 'new-in' && (catalogImported || product.newest)) ||
       (slug === 'bestsellers' && bestSellers.includes(product.slug)) ||
       collectionMembership[slug]?.has(product.sku) || product.category === slug;
     const text = [product.name, product.description, product.finish, product.sourceCategory, product.category].join(' ').toLowerCase();
-    return belongs && (!stock || (stock === 'in') === product.inStock) && (!type || product.category === type) && (!finish || product.finish === finish) &&
+    return belongs && (!type || product.category === type) && (!finish || product.finish === finish) &&
       product.price >= min && product.price <= max && terms.every(term => text.includes(term));
   });
   if (sort === 'newest' && !catalogImported) all.sort((a, b) => Number(b.newest) - Number(a.newest));
@@ -671,13 +658,13 @@ function updateFilter(form, field) {
   }
   Object.assign(state.filter, {
     query: String(data.get('query')), type: String(data.get('type')), finish: String(data.get('finish')),
-    min: Number(min.value), max: Number(max.value), sort: String(data.get('sort')), stock: String(data.get('stock')), page: 1
+    min: Number(min.value), max: Number(max.value), sort: String(data.get('sort')), page: 1
   });
   form.querySelector('[data-min]').textContent = 'From ' + price(state.filter.min);
   form.querySelector('[data-max]').textContent = 'To ' + price(state.filter.max);
   const params = new URLSearchParams();
   const values = { q: state.filter.query, type: state.filter.type, finish: state.filter.finish,
-    min: state.filter.min || '', max: state.filter.max === priceCap ? '' : state.filter.max, stock: state.filter.stock,
+    min: state.filter.min || '', max: state.filter.max === priceCap ? '' : state.filter.max,
     sort: state.filter.sort === 'featured' ? '' : state.filter.sort };
   Object.entries(values).forEach(([key, value]) => { if (value !== '') params.set(key, value); });
   const url = currentRoute();
@@ -877,3 +864,4 @@ if (inFile) {
   }).observe(document.body, { childList: true, subtree: true });
 }
 render({ keepScroll: true });
+
