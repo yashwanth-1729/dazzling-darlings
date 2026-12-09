@@ -68,12 +68,6 @@ function categoryArt(slug) {
     || products.find(product => product.category === slug && product.inStock)?.image
     || products.find(product => product.category === slug)?.image;
 }
-const homeCategoryCovers = {
-  earrings: 'home-category-earrings.svg',
-  necklaces: 'home-category-necklaces.svg',
-  rings: 'home-category-rings.svg',
-  bracelets: 'home-category-bracelets.svg'
-};
 
 const newPieces = catalogImported ? products.filter(p => p.inStock) : products.filter(p => p.newest);
 const homeFeatured = [
@@ -126,9 +120,9 @@ let toastTimer;
 let lastTouch;
 const cutDuration = 6800;
 const cuts = [
-  { name: 'Portrait', label: 'The Gold Edit', line: 'Made to be', accent: 'noticed.', image: 'campaign-portrait.webp', width: 1080, height: 1350, alt: 'Model in a red leather jacket wearing gold statement earrings' },
-  { name: 'Ear', label: 'The ear', line: 'Styled to', accent: 'be you.', image: 'campaign-ear.webp', width: 900, height: 1200, alt: 'Close campaign crop of a statement earring' },
-  { name: 'Wrist', label: 'The wrist', line: 'Worn bold,', accent: 'worn daily.', image: 'campaign-wrist.webp', width: 1000, height: 1000, alt: 'Close campaign crop of a cuff on the wrist' }
+  { name: 'Portrait', label: 'The Gold Edit', line: 'Made to be', accent: 'noticed.', image: 'atelier-portrait.webp', width: 915, height: 1200, alt: 'Portrait of a woman wearing a gold pendant necklace' },
+  { name: 'Ear', label: 'The ear', line: 'Styled to', accent: 'be you.', image: 'gigi-earcuffs.webp', width: 1254, height: 1254, alt: 'Close-up of a gold ear cuff set with clear stones' },
+  { name: 'Wrist', label: 'The wrist', line: 'Worn bold,', accent: 'worn daily.', image: 'home-bold-bamboo-bangle.webp', width: 850, height: 1062, alt: 'Gold bamboo bangle worn with a cream top and blue jeans' }
 ];
 
 const bagCount = () => Object.values(state.bag).reduce((total, count) => total + count, 0);
@@ -215,10 +209,9 @@ function productGrid(items) {
 }
 
 function categoryTiles() {
-  return `<div class="category-grid">${categories.map(([slug, title, subtitle]) => {
-    const cover = homeCategoryCovers[slug];
-    return `<a class="category-tile" href="/collections/${slug}"><img src="${escapeHtml(cover ? image(cover) : categoryArt(slug))}" alt="" loading="lazy" width="400" height="500"><span>${title}</span><small class="eyebrow">${subtitle}</small></a>`;
-  }).join('')}</div>`;
+  return `<div class="category-grid">${categories.map(([slug, title, subtitle]) =>
+    `<a class="category-tile" href="/collections/${slug}"><img src="${escapeHtml(categoryArt(slug))}" alt="" loading="lazy" width="400" height="500"><span>${title}</span><small class="eyebrow">${subtitle}</small></a>`
+  ).join('')}</div>`;
 }
 
 function collectionTiles() {
@@ -242,14 +235,13 @@ function campaign() {
       <div class="campaign-stage">
         ${cuts.map((cut, i) => `<figure class="campaign-cut cut-${i}" role="group" aria-roledescription="slide" aria-label="${i + 1} of 3: ${cut.name}" aria-hidden="true">
           <img src="${image(cut.image)}" alt="${cut.alt}" width="${cut.width}" height="${cut.height}" ${i === 0 ? 'fetchpriority="high"' : 'loading="lazy"'}>
-          ${i === 0 ? '<p class="eyebrow image-eyebrow">Dazzling Darlings · Campaign 01</p>' + linkButton('Shop Earrings ' + icon('arrow'), '/collections/earrings', 'hero-earrings eyebrow') : ''}
+          ${i === 0 ? '<p class="eyebrow image-eyebrow">Dazzling Darlings · Campaign 01</p>' + linkButton('Shop Necklaces ' + icon('arrow'), '/collections/necklaces', 'hero-earrings eyebrow') : ''}
         </figure>`).join('')}
         <div class="viewfinder" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
         <div class="campaign-arrows">
           ${iconButton('previous', 'Previous campaign cut', 'previous')}
           ${iconButton('next', 'Next campaign cut', 'next')}
         </div>
-        <p class="eyebrow campaign-disclaimer">AI campaign imagery · not catalogue photography</p>
       </div>
       <div class="campaign-copy">
         <div class="campaign-meta eyebrow"><span>Dazzling Darlings · Campaign 01</span><span data-cut-number></span></div>
