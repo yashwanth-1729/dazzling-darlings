@@ -150,32 +150,40 @@ function newsletterForm() {
 function renderShell() {
   const path = currentRoute().pathname;
   header.innerHTML = `<div class="header-inner">
-    ${iconButton('menu', 'Open menu', 'menu', 'mobile-menu-trigger')}
+    <div class="header-leading">
+      ${iconButton('menu', 'Open menu', 'menu', 'mobile-menu-trigger')}
+      <button type="button" class="icon-button header-search" data-action="search" aria-label="Search">${icon('search')}<span>Search</span></button>
+    </div>
     <a class="wordmark" href="/"><span>Dazzling Darlings</span><span class="eyebrow">Jewellery atelier · India</span></a>
-    <nav class="primary-nav" aria-label="Primary">
-      <a class="eyebrow ${path === '/' ? 'active' : ''}" href="/">Home</a>
-      <a class="eyebrow ${path === '/pages/about' ? 'active' : ''}" href="/pages/about">About Us</a>
-      <a class="eyebrow ${path === '/collections/new-in' ? 'active' : ''}" href="${newArrivalsPath}">New Arrivals</a>
-      <button type="button" class="eyebrow shop-toggle" data-action="nav-menu" aria-expanded="false" aria-controls="shop-menu">Shop by Category ${icon('chevron')}</button>
-      ${featuredCollections.length ? `<button type="button" class="eyebrow shop-toggle ${featuredCollections.some(([slug]) => path === '/collections/' + slug) ? 'active' : ''}" data-action="nav-menu" aria-expanded="false" aria-controls="collection-menu">Shop by Collection ${icon('chevron')}</button>` : ''}
-      <a class="eyebrow ${path.startsWith('/journal') ? 'active' : ''}" href="/journal">Blog</a>
-      <div id="shop-menu" class="shop-menu" hidden>
-        <div class="shop-menu-heading"><div><p class="eyebrow">Find your detail</p><p class="shop-menu-title">The jewellery edit</p></div>
-        <a class="eyebrow text-link" href="/collections/all">View all pieces</a></div>
-        <nav class="shop-menu-grid" aria-label="Shop categories">${categories.slice(0, 5).map(([slug, title, subtitle]) => `
-          <a href="/collections/${slug}"><img src="${escapeHtml(categoryArt(slug))}" alt="" loading="lazy" width="400" height="500">
-          <span class="menu-category-title">${title}</span><span class="eyebrow menu-category-subtitle">${subtitle}</span></a>`).join('')}</nav>
-        ${categories.length > 5 ? `<nav class="catalog-links" aria-label="More categories">${categories.slice(5).map(([slug, label]) => `<a href="/collections/${slug}">${label}</a>`).join('')}</nav>` : ''}
-      </div>
-      ${featuredCollections.length ? `<div id="collection-menu" class="shop-menu collection-menu" hidden>${featuredCollections.map(([slug, label]) => `<a href="/collections/${slug}">${label}</a>`).join('')}</div>` : ''}
-    </nav>
     <div class="header-actions">
-      ${iconButton('search', 'Search', 'search')}
       <a href="/wishlist" class="icon-button wishlist-icon" aria-label="Wishlist">${icon('heart')}</a>
       <button type="button" class="icon-button bag-icon" data-action="bag" aria-label="Open bag, ${bagCount()} items">${icon('bag')}<sup>${bagCount()}</sup></button>
       <a href="/account" class="icon-button account-icon" aria-label="Account">${icon('person')}</a>
     </div>
-  </div>`;
+  </div>
+  <nav class="primary-nav" aria-label="Primary">
+    <a class="${path === '/' ? 'active' : ''}" href="/">Home</a>
+    <a class="${path === '/pages/about' ? 'active' : ''}" href="/pages/about">About Us</a>
+    <a class="${path === '/collections/new-in' ? 'active' : ''}" href="${newArrivalsPath}">New Arrivals</a>
+    <button type="button" class="shop-toggle ${path === '/collections/all' || categories.some(([slug]) => path === '/collections/' + slug) ? 'active' : ''}" data-action="nav-menu" aria-expanded="false" aria-controls="shop-menu">Shop by Category ${icon('chevron')}</button>
+    ${featuredCollections.length ? `<div class="collection-nav">
+      <button type="button" class="shop-toggle ${featuredCollections.some(([slug]) => path === '/collections/' + slug) ? 'active' : ''}" data-action="nav-menu" aria-expanded="false" aria-controls="collection-menu">Shop by Collection ${icon('chevron')}</button>
+      <div id="collection-menu" class="shop-menu collection-menu" hidden>${featuredCollections.map(([slug, label]) => `<a href="/collections/${slug}">${label} ${icon('arrow')}</a>`).join('')}</div>
+    </div>` : ''}
+    <a class="${path.startsWith('/journal') ? 'active' : ''}" href="/journal">Blog</a>
+    <div id="shop-menu" class="shop-menu category-menu" hidden>
+      <div class="category-menu-inner">
+        <div>
+          <a class="category-menu-all" href="/collections/all">View all jewellery ${icon('arrow')}</a>
+          <ul class="category-menu-links">${categories.map(([slug, title]) => `<li><a href="/collections/${slug}">${title}</a></li>`).join('')}</ul>
+        </div>
+        <a class="category-menu-feature" href="/collections/earrings">
+          <img src="${escapeHtml(categoryArt('earrings'))}" alt="" loading="lazy" width="400" height="500">
+          <span>Explore Earrings ${icon('arrow')}</span>
+        </a>
+      </div>
+    </div>
+  </nav>`;
 
   const footerColumns = [
     ['Shop', [['New Arrivals', newArrivalsPath], ['All pieces', '/collections/all'], ...categories.map(([slug, name]) => [name, '/collections/' + slug]), ['Gifting', '/pages/gifting']]],
@@ -692,9 +700,12 @@ function searchOverlay() {
 function mobileMenu() {
   menuDialog.innerHTML = `<div class="drawer-frame">
     <div class="drawer-heading"><p class="eyebrow">Dazzling Darlings</p>${iconButton('close', 'Close menu', 'close')}</div>
-    <nav class="mobile-navigation" aria-label="Navigation"><a href="/">Home</a><a href="/pages/about">About Us</a><a href="${newArrivalsPath}">New Arrivals</a><a href="/collections/all">Shop by Category</a>
-      <div>${categories.map(([slug, label]) => `<a href="/collections/${slug}">${label}</a>`).join('')}</div>
-      ${featuredCollections.length ? `<div class="mobile-collections" role="group" aria-labelledby="mobile-collections-heading"><p id="mobile-collections-heading">Shop by Collection</p>${featuredCollections.map(([slug, label]) => `<a href="/collections/${slug}">${label}</a>`).join('')}</div>` : ''}
+    <nav class="mobile-navigation" aria-label="Navigation">
+      <a href="/">Home</a><a href="/pages/about">About Us</a><a href="${newArrivalsPath}">New Arrivals</a>
+      <details><summary>Shop by Category ${icon('chevron')}</summary>
+        <div class="mobile-menu-links"><a href="/collections/all">View all jewellery</a>${categories.map(([slug, label]) => `<a href="/collections/${slug}">${label}</a>`).join('')}</div>
+      </details>
+      ${featuredCollections.length ? `<details><summary>Shop by Collection ${icon('chevron')}</summary><div class="mobile-menu-links">${featuredCollections.map(([slug, label]) => `<a href="/collections/${slug}">${label}</a>`).join('')}</div></details>` : ''}
       <a href="/journal">Blog</a><a href="/wishlist">Wishlist</a><a href="/account">Account</a>
     </nav></div>`;
   showDialog(menuDialog);
