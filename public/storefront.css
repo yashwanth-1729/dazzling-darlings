@@ -476,24 +476,29 @@ button:disabled { cursor: not-allowed; opacity: .55; }
   .filters { grid-template-columns: minmax(10rem, 1.5fr) repeat(5, minmax(0, 1fr)); }
 }
 
-.product-carousel-track {
+.tile-carousel-track {
   --carousel-gap: 18px;
-  grid-template-columns: none;
+  display: grid;
   grid-auto-flow: column;
   grid-auto-columns: calc((100% - 3 * var(--carousel-gap)) / 4);
+  grid-template-rows: auto;
   gap: var(--carousel-gap);
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scroll-snap-type: x mandatory;
   padding-bottom: 12px;
 }
-.product-carousel-track > .product-card { min-width: 0; scroll-snap-align: start; }
-.product-carousel-controls { display: flex; justify-content: end; gap: 8px; margin-top: 12px; }
-.product-carousel-controls button { border: 1px solid var(--hair); min-width: 42px; }
-.product-carousel-controls svg { width: 16px; height: 16px; }
+.tile-carousel-two-rows { grid-template-rows: repeat(2, auto); }
+.tile-carousel-track > * { min-width: 0; scroll-snap-align: start; }
+.tile-carousel-controls { display: flex; justify-content: end; gap: 8px; margin-top: 12px; }
+.tile-carousel-controls button { border: 1px solid var(--hair); min-width: 42px; }
+.tile-carousel-controls svg { width: 16px; height: 16px; }
 @media (max-width: 767px) {
-  .product-carousel-track {
+  .tile-carousel-track {
     --carousel-gap: 12px;
     grid-auto-columns: calc((100% - var(--carousel-gap)) / 2);
   }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tile-carousel-controls [data-action="toggle-carousel"] { display: none; }
 }
