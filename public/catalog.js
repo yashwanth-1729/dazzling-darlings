@@ -86,7 +86,7 @@ export const faqs = [
 
 export const pages = {
   about: {
-    label: 'Our story', title: 'About Us', image: 'category-bracelets.svg',
+    label: 'Our story', title: 'About Us', image: 'editorial-atelier.webp',
     paragraphs: [
       'Hello! I’m <mark class="story-marker">Saina Chaudhary</mark>, the 21-year-old founder of <mark class="story-marker">DAZZLINGDARLINGSS</mark>. What started as a passion for jewellery turned into a dream of creating a brand where stylish, trendy and good-quality jewellery doesn’t have to come with an expensive price tag.',
       'From minimal everyday essentials and chic office-wear pieces to trending designs and statement-making party jewellery, we bring you styles for every mood, outfit and occasion. Whether you love keeping it subtle or going all out with your accessories, there’s always something for you!',
@@ -95,7 +95,7 @@ export const pages = {
     ]
   },
   care: {
-    label: 'Keeping things lovely', title: 'Care', image: 'journal-ring.svg',
+    label: 'Keeping things lovely', title: 'Care', image: 'editorial-care.webp',
     paragraphs: [
       'Product-specific care guidance is awaiting confirmation from the atelier.',
       'For most fashion jewellery, put your pieces on last and take them off first. Keep them separately in a soft pouch and wipe them with a clean, dry cloth after wear.'
@@ -103,31 +103,31 @@ export const pages = {
     definitions: ['Base metal', 'Plating type', 'Plating thickness', 'Water exposure', 'Skin sensitivity']
   },
   gifting: {
-    label: 'For someone else', title: 'Gifting', image: 'journal-necklace.svg',
+    label: 'For someone else', title: 'Gifting', image: 'editorial-pendant.webp',
     paragraphs: [
       'When you are unsure of size, choose earrings or a necklace. Studs suit almost every wardrobe, and a fine pendant works for everyday wear. If you are pairing pieces, let one finish lead.',
       'Gift wrapping and personal notes are being planned.'
     ]
   },
-  faq: { label: 'FAQ', title: 'Questions, answered', image: 'category-earrings.svg' },
+  faq: { label: 'FAQ', title: 'Questions, answered', image: 'editorial-earrings.webp' },
   shipping: {
-    label: 'Delivery and returns', title: 'Shipping', image: 'category-handchains.svg',
+    label: 'Delivery and returns', title: 'Shipping', image: 'editorial-shipping.webp',
     paragraphs: ['Delivery regions, timelines, charges and returns will be confirmed before checkout opens.'],
     definitions: ['Free shipping threshold', 'Cash on delivery', 'Returns window', 'Warranty']
   },
   contact: {
-    label: 'Write to us', title: 'Contact', image: 'journal-pearls.svg',
+    label: 'Write to us', title: 'Contact', image: 'editorial-pearls.webp',
     paragraphs: ['Questions about a piece, a gift, or the atelier? Leave a message in the form below.']
   },
   privacy: {
-    label: 'Your information', title: 'Privacy', image: 'journal-hoops.svg',
+    label: 'Your information', title: 'Privacy', image: 'editorial-bangles.webp',
     paragraphs: [
       'This reconstruction saves your bag, wishlist and preview form entries in this browser. It does not send those entries to the atelier.',
       'You can remove saved information by clearing this site’s browser data.'
     ]
   },
   terms: {
-    label: 'The fine print', title: 'Terms', image: 'journal-ring.svg',
+    label: 'The fine print', title: 'Terms', image: 'editorial-solitaire.webp',
     paragraphs: [
       'This is a preview site. Products, prices and images do not constitute an offer for sale. Checkout is unavailable.',
       'The atelier will publish its terms of sale, including returns and warranty, before checkout opens.'
@@ -137,7 +137,7 @@ export const pages = {
 
 export const articles = [
   {
-    slug: 'the-rule-of-three', label: 'Styling', title: 'The rule of three', image: 'journal-hoops.svg',
+    slug: 'the-rule-of-three', label: 'Styling', title: 'The rule of three', image: 'editorial-bangles.webp',
     intro: 'Why a stack of three pieces reads as intention rather than accident.',
     paragraphs: [
       'Two pieces can look like a coincidence. Three begin to look like a decision. It is the oldest trick in composition, borrowed from painters and florists, and it works just as well at the earlobe or the wrist.',
@@ -146,7 +146,7 @@ export const articles = [
     ]
   },
   {
-    slug: 'pearls-after-dark', label: 'Notes', title: 'Pearls, after dark', image: 'journal-pearls.svg',
+    slug: 'pearls-after-dark', label: 'Notes', title: 'Pearls, after dark', image: 'editorial-pearls.webp',
     intro: 'Taking the most traditional of materials somewhere less expected.',
     paragraphs: [
       'Pearl-inspired details bring to mind keepsakes and old portraits. Try them against a black knit or a crisp white shirt.',
@@ -154,7 +154,7 @@ export const articles = [
     ]
   },
   {
-    slug: 'a-gift-that-fits', label: 'Gifting', title: 'A gift that fits', image: 'journal-necklace.svg',
+    slug: 'a-gift-that-fits', label: 'Gifting', title: 'A gift that fits', image: 'editorial-pendant.webp',
     intro: 'Choosing jewellery for someone else, without guessing a ring size.',
     paragraphs: [
       'Earrings and necklaces are the generous choice when you are unsure of size. Studs suit almost every wardrobe, and a fine pendant can be worn daily.',
@@ -162,7 +162,7 @@ export const articles = [
     ]
   },
   {
-    slug: 'notes-on-care', label: 'Care', title: 'Notes on keeping things lovely', image: 'journal-ring.svg',
+    slug: 'notes-on-care', label: 'Care', title: 'Notes on keeping things lovely', image: 'editorial-solitaire.webp',
     intro: 'General habits for fashion jewellery, while our specific guidance is finalised.',
     paragraphs: [
       'Put jewellery on after perfume and lotion, and take it off first. Store pieces separately so they do not scratch one another.',

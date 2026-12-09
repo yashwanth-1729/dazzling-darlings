@@ -543,7 +543,7 @@ function infoPage(page, slug) {
     <label>Email<input name="email" type="email" autocomplete="email" required maxlength="254"></label>
     <label>Message<textarea name="message" required maxlength="3000" rows="5"></textarea></label><button type="submit" class="button button-black">Send message</button></form>`;
   return `<article class="wrap info-page"><p class="eyebrow">${page.label}</p><h1>${page.title}</h1><div class="info-grid">
-    <figure class="study"><img src="${image(page.image)}" alt="Illustrated jewellery study"><figcaption class="eyebrow">Study · illustrative</figcaption></figure>
+    <figure class="study"><img src="${image(page.image)}" alt=""><figcaption class="eyebrow">Editorial image · illustrative</figcaption></figure>
     <div class="prose">${(page.paragraphs || []).map(paragraph => `<p>${paragraph}</p>`).join('')}
     ${page.definitions ? '<dl>' + page.definitions.map(label => `<div><dt>${label}</dt><dd>Awaiting confirmation</dd></div>`).join('') + '</dl>' : ''}
     ${slug === 'faq' ? faqList() : ''}
@@ -555,7 +555,7 @@ function infoPage(page, slug) {
 function journalPage() {
   return `<section class="wrap journal-page"><p class="eyebrow">The blog</p><h1>Notes on wearing it well</h1>
     <div class="journal-grid">${articles.map((article, i) => `<a class="journal-card ${i === 0 ? 'journal-lead' : ''}" href="/journal/${article.slug}">
-      <img src="${image(article.image)}" alt="Illustrated jewellery study" width="400" height="500">
+      <img src="${image(article.image)}" alt="" width="764" height="508">
       <div><p class="eyebrow">${article.label}</p><h2>${article.title}</h2><p>${article.intro}</p>
       ${i === 0 ? '<span class="eyebrow text-link">Read ' + icon('arrow') + '</span>' : ''}</div></a>`).join('')}</div></section>`;
 }
@@ -564,7 +564,7 @@ function articlePage(article) {
   const next = articles[(articles.indexOf(article) + 1) % articles.length];
   return `<article class="wrap article-page"><p class="eyebrow"><a href="/journal">Blog</a> / ${article.label}</p>
     <h1>${article.title}</h1><p class="page-intro">${article.intro}</p>
-    <div class="info-grid"><figure class="study"><img src="${image(article.image)}" alt="Illustrated jewellery study"><figcaption class="eyebrow">Editorial study · illustrative</figcaption></figure>
+    <div class="info-grid"><figure class="study"><img src="${image(article.image)}" alt=""><figcaption class="eyebrow">Editorial image · illustrative</figcaption></figure>
     <div class="prose">${article.paragraphs.map(paragraph => `<p>${paragraph}</p>`).join('')}
     <a class="next-article" href="/journal/${next.slug}"><span class="eyebrow">Next note</span><strong>${next.title}</strong></a></div></div></article>`;
 }

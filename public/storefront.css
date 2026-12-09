@@ -294,7 +294,7 @@ h3 { line-height: 1.08; }
 .account-grid span { color: var(--muted); font-size: 14px; }
 .checkout-newsletter { margin: 40px 0; max-width: 410px; }
 .info-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: start; gap: clamp(26px, 7vw, 112px); margin-top: 38px; }
-.study img { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; }
+.study img { width: 100%; aspect-ratio: 5 / 4; object-fit: cover; }
 .study figcaption { margin-top: 12px; color: var(--muted); }
 .prose { color: var(--ink); line-height: 1.7; }
 .prose > p + p { margin-top: 16px; }
@@ -319,13 +319,12 @@ h3 { line-height: 1.08; }
 .field-form .button { justify-self: start; }
 .journal-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 35px 22px; margin-top: 44px; }
 .journal-card { display: grid; align-content: start; background: var(--cream); }
-.journal-card img { width: 100%; height: auto; aspect-ratio: 4 / 5; object-fit: cover; transition: filter .25s; }
+.journal-card img { width: 100%; height: auto; aspect-ratio: 5 / 4; object-fit: cover; transition: filter .25s; }
 .journal-card:hover img { filter: brightness(.94); }
 .journal-card > div { padding: 23px; }
 .journal-card h2 { font-size: 35px; margin: 10px 0; }
 .journal-card h2 + p { color: var(--muted); line-height: 1.5; }
 .journal-lead { grid-column: 1 / -1; grid-template-columns: 1fr 1fr; }
-.journal-lead img { aspect-ratio: 5 / 4; }
 .journal-lead > div { align-self: center; padding: 40px; }
 .journal-lead h2 { font-size: clamp(3rem, 5vw, 5rem); }
 .journal-lead .text-link { margin-top: 28px; }
