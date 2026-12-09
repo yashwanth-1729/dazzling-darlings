@@ -151,12 +151,14 @@ function renderShell() {
   const path = currentRoute().pathname;
   header.innerHTML = `<div class="header-inner">
     ${iconButton('menu', 'Open menu', 'menu', 'mobile-menu-trigger')}
+    <a class="wordmark" href="/"><span>Dazzling Darlings</span><span class="eyebrow">Jewellery atelier · India</span></a>
     <nav class="primary-nav" aria-label="Primary">
       <a class="eyebrow ${path === '/' ? 'active' : ''}" href="/">Home</a>
+      <a class="eyebrow ${path === '/pages/about' ? 'active' : ''}" href="/pages/about">About Us</a>
       <a class="eyebrow ${path === '/collections/new-in' ? 'active' : ''}" href="${newArrivalsPath}">New Arrivals</a>
-      <button type="button" class="eyebrow shop-toggle" data-action="nav-menu" aria-expanded="false" aria-controls="shop-menu">Shop all ${icon('chevron')}</button>
+      <button type="button" class="eyebrow shop-toggle" data-action="nav-menu" aria-expanded="false" aria-controls="shop-menu">Shop by Category ${icon('chevron')}</button>
       ${featuredCollections.length ? `<button type="button" class="eyebrow shop-toggle ${featuredCollections.some(([slug]) => path === '/collections/' + slug) ? 'active' : ''}" data-action="nav-menu" aria-expanded="false" aria-controls="collection-menu">Shop by Collection ${icon('chevron')}</button>` : ''}
-      <a class="eyebrow ${path.startsWith('/journal') ? 'active' : ''}" href="/journal">Journal</a>
+      <a class="eyebrow ${path.startsWith('/journal') ? 'active' : ''}" href="/journal">Blog</a>
       <div id="shop-menu" class="shop-menu" hidden>
         <div class="shop-menu-heading"><div><p class="eyebrow">Find your detail</p><p class="shop-menu-title">The jewellery edit</p></div>
         <a class="eyebrow text-link" href="/collections/all">View all pieces</a></div>
@@ -167,7 +169,6 @@ function renderShell() {
       </div>
       ${featuredCollections.length ? `<div id="collection-menu" class="shop-menu collection-menu" hidden>${featuredCollections.map(([slug, label]) => `<a href="/collections/${slug}">${label}</a>`).join('')}</div>` : ''}
     </nav>
-    <a class="wordmark" href="/"><span>Dazzling Darlings</span><span class="eyebrow">Jewellery atelier · India</span></a>
     <div class="header-actions">
       ${iconButton('search', 'Search', 'search')}
       <a href="/wishlist" class="icon-button wishlist-icon" aria-label="Wishlist">${icon('heart')}</a>
@@ -179,7 +180,7 @@ function renderShell() {
   const footerColumns = [
     ['Shop', [['New Arrivals', newArrivalsPath], ['All pieces', '/collections/all'], ...categories.map(([slug, name]) => [name, '/collections/' + slug]), ['Gifting', '/pages/gifting']]],
     ['Shop by Collection', featuredCollections.map(([slug, name]) => [name, '/collections/' + slug])],
-    ['Atelier', [['About Us', '/pages/about'], ['Journal', '/journal'], ['Care', '/pages/care']]],
+    ['Atelier', [['About Us', '/pages/about'], ['Blog', '/journal'], ['Care', '/pages/care']]],
     ['Help', [['FAQ', '/pages/faq'], ['Shipping', '/pages/shipping'], ['Contact', '/pages/contact'], ['Privacy', '/pages/privacy'], ['Terms', '/pages/terms'], ['Account', '/account']]]
   ];
   footer.innerHTML = `<div class="wrap footer-grid">
@@ -549,7 +550,7 @@ function infoPage(page, slug) {
 }
 
 function journalPage() {
-  return `<section class="wrap journal-page"><p class="eyebrow">The journal</p><h1>Notes on wearing it well</h1>
+  return `<section class="wrap journal-page"><p class="eyebrow">The blog</p><h1>Notes on wearing it well</h1>
     <div class="journal-grid">${articles.map((article, i) => `<a class="journal-card ${i === 0 ? 'journal-lead' : ''}" href="/journal/${article.slug}">
       <img src="${image(article.image)}" alt="Illustrated jewellery study" width="400" height="500">
       <div><p class="eyebrow">${article.label}</p><h2>${article.title}</h2><p>${article.intro}</p>
@@ -558,7 +559,7 @@ function journalPage() {
 
 function articlePage(article) {
   const next = articles[(articles.indexOf(article) + 1) % articles.length];
-  return `<article class="wrap article-page"><p class="eyebrow"><a href="/journal">Journal</a> / ${article.label}</p>
+  return `<article class="wrap article-page"><p class="eyebrow"><a href="/journal">Blog</a> / ${article.label}</p>
     <h1>${article.title}</h1><p class="page-intro">${article.intro}</p>
     <div class="info-grid"><figure class="study"><img src="${image(article.image)}" alt="Illustrated jewellery study"><figcaption class="eyebrow">Editorial study · illustrative</figcaption></figure>
     <div class="prose">${article.paragraphs.map(paragraph => `<p>${paragraph}</p>`).join('')}
@@ -691,10 +692,10 @@ function searchOverlay() {
 function mobileMenu() {
   menuDialog.innerHTML = `<div class="drawer-frame">
     <div class="drawer-heading"><p class="eyebrow">Dazzling Darlings</p>${iconButton('close', 'Close menu', 'close')}</div>
-    <nav class="mobile-navigation" aria-label="Navigation"><a href="/">Home</a><a href="${newArrivalsPath}">New Arrivals</a><a href="/collections/all">Shop all</a>
+    <nav class="mobile-navigation" aria-label="Navigation"><a href="/">Home</a><a href="/pages/about">About Us</a><a href="${newArrivalsPath}">New Arrivals</a><a href="/collections/all">Shop by Category</a>
       <div>${categories.map(([slug, label]) => `<a href="/collections/${slug}">${label}</a>`).join('')}</div>
       ${featuredCollections.length ? `<div class="mobile-collections" role="group" aria-labelledby="mobile-collections-heading"><p id="mobile-collections-heading">Shop by Collection</p>${featuredCollections.map(([slug, label]) => `<a href="/collections/${slug}">${label}</a>`).join('')}</div>` : ''}
-      <a href="/journal">Journal</a><a href="/wishlist">Wishlist</a><a href="/account">Account</a>
+      <a href="/journal">Blog</a><a href="/wishlist">Wishlist</a><a href="/account">Account</a>
     </nav></div>`;
   showDialog(menuDialog);
 }

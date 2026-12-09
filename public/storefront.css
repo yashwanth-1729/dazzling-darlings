@@ -380,6 +380,15 @@ dialog[open] { animation: dialog-in .28s var(--ease) both; }
   .filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .footer-grid { gap: 24px; }
 }
+@media (min-width: 1121px) {
+  .header-inner { padding-block: 16px 10px; row-gap: 12px; }
+  .wordmark { grid-column: 2; grid-row: 1; }
+  .header-actions { grid-column: 3; grid-row: 1; }
+  .primary-nav { grid-column: 1 / -1; grid-row: 2; justify-self: center; }
+  .shop-menu { top: calc(100% + 10px); max-height: calc(100dvh - 108px); }
+  #shop-menu { left: 50%; translate: -50% 0; }
+}
+
 @media (min-width: 768px) and (max-width: 1120px) {
   .primary-nav, .account-icon, .wishlist-icon { display: none; }
   .mobile-menu-trigger { display: inline-grid; justify-self: start; }
