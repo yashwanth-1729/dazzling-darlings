@@ -49,11 +49,11 @@ export const categories = catalogImported ? [...originalCategories,
 export const curatedCollections = catalogImported ? [
   ['minimal-wear', 'Minimal Wear'],
   ['workplace-wear', 'Workplace Wear'],
-  ['hot-right-now', 'Hot Right Now']
+  ['trending-right-now', 'Trending Right Now']
 ] : [];
 
 export const collectionMembership = Object.fromEntries(Object.entries(catalogSnapshot?.collections ?? {})
-  .map(([key, skus]) => [key, new Set(skus)]));
+  .map(([key, skus]) => [key === 'hot-right-now' ? 'trending-right-now' : key, new Set(skus)]));
 export const bestSellers = catalogImported ? products.filter(product => collectionMembership.bestsellers.has(product.sku))
   .map(product => product.slug) : sampleBestSellers;
 
@@ -86,11 +86,12 @@ export const faqs = [
 
 export const pages = {
   about: {
-    label: 'Our story', title: 'About the atelier', image: 'category-bracelets.svg',
+    label: 'Our story', title: 'About Us', image: 'category-bracelets.svg',
     paragraphs: [
-      'We think fine taste should not require a fine-jewellery budget. The atelier is built around jewellery you can wear every day, from a quiet pair of studs to a sculptural cuff.',
-      'We keep the edit small. Hoops, pearls, fine chains, studs, a ring or two. Each piece is chosen to be worn often and styled many ways, alone or stacked in threes.',
-      'The boutique is in preview. Product details and prices are being finalised.'
+      'Hello! I’m Saina Chaudhary, the 21-year-old founder of DAZZLINGDARLINGSS. What started as a passion for jewellery turned into a dream of creating a brand where stylish, trendy and good-quality jewellery doesn’t have to come with an expensive price tag.',
+      'From minimal everyday essentials and chic office-wear pieces to trending designs and statement-making party jewellery, we bring you styles for every mood, outfit and occasion. Whether you love keeping it subtle or going all out with your accessories, there’s always something for you!',
+      'But we believe jewellery should do more than just look good. It should fit effortlessly into your lifestyle too. That’s why we bring you anti-tarnish jewellery that you can wear while showering, sweating, travelling or going about your everyday routine. No saving your favourite pieces for special occasions — wear them whenever, wherever!',
+      'If you love jewellery that’s stylish, affordable and always in trend, welcome to DAZZLINGDARLINGSS — where your favourite jewellery pieces are made to keep up with you, through every situation.'
     ]
   },
   care: {
