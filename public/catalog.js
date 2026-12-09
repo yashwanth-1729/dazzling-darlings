@@ -3,8 +3,8 @@ import { catalogSnapshot } from './imported-catalog.js';
 const originalCategories = [
   ['earrings', 'Earrings', 'The finishing touch'],
   ['necklaces', 'Necklaces', 'Close to the heart'],
-  ['bracelets', 'Bracelets & Cuffs', 'Made to move'],
   ['rings', 'Rings', 'A little detail'],
+  ['bracelets', 'Bracelets & Cuffs', 'Made to move'],
   ['handchains', 'Handchains', 'From wrist to hand']
 ];
 
@@ -37,18 +37,16 @@ const sampleBestSellers = [
 ];
 
 export const catalogImported = Boolean(catalogSnapshot);
-export const products = catalogSnapshot?.products ?? sampleProducts;
+export const products = (catalogSnapshot?.products ?? sampleProducts)
+  .filter(product => product.inStock && product.category !== 'jewellery-sets');
 export const categories = catalogImported ? [...originalCategories,
   ['anklets', 'Anklets', 'The finishing detail'],
   ['charms', 'Charms', 'Make it personal'],
   ['storage-boxes', 'Dreamy Jewellery Storage Boxes', 'Keep your pieces close'],
-  ['jewellery-sets', 'Jewellery Sets', 'Made to go together'],
   ['premium-edit', 'Premium Edit', 'The statement pieces']
 ] : originalCategories;
 
 export const curatedCollections = catalogImported ? [
-  ['festive-bling', 'Festive Bling – Sale'],
-  ['gifts-under-999', 'Gifts Under ₹999'],
   ['minimal-wear', 'Minimal Wear'],
   ['workplace-wear', 'Workplace Wear'],
   ['hot-right-now', 'Hot Right Now']
@@ -60,13 +58,30 @@ export const bestSellers = catalogImported ? products.filter(product => collecti
   .map(product => product.slug) : sampleBestSellers;
 
 export const faqs = [
-  ['Can I place an order today?', 'Checkout opens once payments are set up. You can build a bag and wishlist now. Both are saved on this device.'],
-  ['Are the prices final?', 'Every price shown in this preview may change before launch.'],
-  ['Are these photographs of the actual pieces?', 'The product galleries use the atelier’s SmartBiz photography. Campaign images and editorial illustrations are styled separately.'],
-  ['What metal and finish are the pieces?', 'Materials, plating and finish details are being confirmed and will be published on each product page.'],
-  ['Do you ship across India? Is cash on delivery available?', 'Shipping regions, timelines and payment methods are awaiting confirmation.'],
-  ['What is your returns policy?', 'The returns policy will be published before checkout opens.'],
-  ['How do I reach you?', 'Visit the contact page for information about reaching the atelier.']
+  ['Can we wear anti-tarnish jewellery daily?', [
+    'Absolutely! At Dazzling Darlingss, we offer anti-tarnish jewellery in two premium materials — 304 Stainless Steel and 316 Stainless Steel, both designed for everyday wear.',
+    '304 Stainless Steel: Durable, stylish and made to last for 6 months or more with proper care, while maintaining its beautiful finish.',
+    '316 Stainless Steel: A more premium option, known for its enhanced durability, superior corrosion resistance and luxurious shine. It offers a longer-lasting finish, making it perfect for those who love jewellery that stays beautiful for longer.',
+    'The best part? Both materials are waterproof, sweat-resistant and anti-tarnish, so you can wear your favourite pieces while showering, working out or going about your daily routine without constantly worrying about losing their shine.',
+    'For the longest-lasting finish, we recommend avoiding prolonged exposure to harsh chemicals, perfumes and chlorine.'
+  ]],
+  ['What is delivery time?', [
+    'Orders are usually dispatched within 1–2 business days and delivered within approximately 5–7 business days.',
+    "While most orders are delivered within this timeframe, delivery timelines are estimates and may occasionally be affected by courier delays, weather, regional disruptions or other circumstances beyond our control. We'll always do our best to assist you if your shipment faces an unexpected delay."
+  ]],
+  ['How can I track my order?', [
+    "Once your order is dispatched, you'll receive a tracking link via email/SMS. You can use this link to follow your shipment and view the latest delivery updates.",
+    "If you haven't received your tracking details after your order has been dispatched, please email us at dazzlingdarlingss.customercare@gmail.com and our team will be happy to assist you."
+  ]],
+  ['How can I raise a complaint or contact customer support?', [
+    'For any order related queries or complaints, please reach out to us at dazzlingdarlingss.customercare@gmail.com. Our team will get back to you within 24 to 48 hours.'
+  ]],
+  ['Is exchange or return possible?', [
+    'Yes! We offer returns and exchanges in case of damaged products or size-related issues.',
+    'All you need to do is upload a clear video of the product while submitting your return or exchange request within 24 hours of receiving your order.',
+    'For Exchanges: Once we receive your original product, our shipping team will initiate the dispatch of your replacement product.',
+    'For Returns: Once your return is approved and the product is received, your refund will be initiated within 15 days.'
+  ]]
 ];
 
 export const pages = {
