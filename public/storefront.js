@@ -165,24 +165,19 @@ function renderShell() {
     <a class="${path === '/' ? 'active' : ''}" href="/">Home</a>
     <a class="${path === '/pages/about' ? 'active' : ''}" href="/pages/about">About Us</a>
     <a class="${path === '/collections/new-in' ? 'active' : ''}" href="${newArrivalsPath}">New Arrivals</a>
-    <button type="button" class="shop-toggle ${path === '/collections/all' || categories.some(([slug]) => path === '/collections/' + slug) ? 'active' : ''}" data-action="nav-menu" aria-expanded="false" aria-controls="shop-menu">Shop by Category ${icon('chevron')}</button>
-    ${featuredCollections.length ? `<div class="collection-nav">
+    <div class="nav-dropdown">
+      <button type="button" class="shop-toggle ${path === '/collections/all' || categories.some(([slug]) => path === '/collections/' + slug) ? 'active' : ''}" data-action="nav-menu" aria-expanded="false" aria-controls="shop-menu">Shop by Category ${icon('chevron')}</button>
+      <div id="shop-menu" class="shop-menu category-menu" hidden>
+        <a class="category-menu-all" href="/collections/all">View all jewellery ${icon('arrow')}</a>
+        <ul class="category-menu-links">${categories.map(([slug, title]) => `<li><a href="/collections/${slug}">${title}</a></li>`).join('')}</ul>
+      </div>
+    </div>
+    ${featuredCollections.length ? `<div class="nav-dropdown">
       <button type="button" class="shop-toggle ${featuredCollections.some(([slug]) => path === '/collections/' + slug) ? 'active' : ''}" data-action="nav-menu" aria-expanded="false" aria-controls="collection-menu">Shop by Collection ${icon('chevron')}</button>
       <div id="collection-menu" class="shop-menu collection-menu" hidden>${featuredCollections.map(([slug, label]) => `<a href="/collections/${slug}">${label} ${icon('arrow')}</a>`).join('')}</div>
     </div>` : ''}
     <a class="${path.startsWith('/journal') ? 'active' : ''}" href="/journal">Blog</a>
-    <div id="shop-menu" class="shop-menu category-menu" hidden>
-      <div class="category-menu-inner">
-        <div>
-          <a class="category-menu-all" href="/collections/all">View all jewellery ${icon('arrow')}</a>
-          <ul class="category-menu-links">${categories.map(([slug, title]) => `<li><a href="/collections/${slug}">${title}</a></li>`).join('')}</ul>
-        </div>
-        <a class="category-menu-feature" href="/collections/earrings">
-          <img src="${escapeHtml(categoryArt('earrings'))}" alt="" loading="lazy" width="400" height="500">
-          <span>Explore Earrings ${icon('arrow')}</span>
-        </a>
-      </div>
-    </div>
+
   </nav>`;
 
   const footerColumns = [
