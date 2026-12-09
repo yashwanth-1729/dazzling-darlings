@@ -72,14 +72,16 @@ h3 { line-height: 1.08; }
 .wordmark > span:first-child { font: 700 29px/1 "Bodoni Moda", var(--serif); text-transform: uppercase; letter-spacing: .07em; white-space: nowrap; }
 .wordmark .eyebrow { font-size: 8px; color: var(--muted); letter-spacing: .27em; }
 .mobile-menu-trigger { display: none; }
-.primary-nav { position: relative; display: flex; justify-content: center; align-items: stretch; gap: clamp(24px, 3vw, 46px); min-height: 45px; border-top: 1px solid var(--hair); }
-.primary-nav > a, .shop-toggle { position: relative; display: inline-flex; align-items: center; min-height: 44px; padding-inline: 2px; color: var(--ink); font-size: 13px; font-weight: 500; white-space: nowrap; }
+.primary-nav { position: relative; display: flex; justify-content: center; align-items: stretch; gap: 0; min-height: 45px; padding-inline: clamp(16px, 4vw, 64px); border-top: 1px solid var(--hair); }
+.primary-nav > a, .primary-nav > .shop-toggle, .collection-nav { flex: 1 1 0; max-width: 200px; }
+.primary-nav > a, .shop-toggle { position: relative; display: inline-flex; justify-content: center; align-items: center; min-height: 44px; padding-inline: 2px; color: var(--ink); font-size: 13px; font-weight: 500; white-space: nowrap; }
 .primary-nav > a:hover, .shop-toggle:hover { color: var(--wine); }
-.primary-nav > a.active::after, .shop-toggle.active::after, .shop-toggle[aria-expanded="true"]::after { position: absolute; inset: auto 0 0; height: 2px; background: var(--wine); content: ""; }
+.primary-nav > a.active::after, .shop-toggle.active::after, .shop-toggle[aria-expanded="true"]::after { position: absolute; bottom: 0; left: 50%; width: 28px; height: 2px; translate: -50% 0; background: var(--wine); content: ""; }
 .shop-toggle { gap: 6px; }
 .shop-toggle svg { width: 11px; height: 11px; transition: transform .2s; }
 .shop-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
 .collection-nav { position: relative; display: flex; }
+.collection-nav > .shop-toggle { width: 100%; }
 .shop-menu { position: absolute; top: 100%; max-height: calc(100dvh - 119px); overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--hair); box-shadow: 0 14px 24px #20161318; background: #faf8f4; animation: menu-in .2s var(--ease) both; }
 @keyframes menu-in { from { opacity: 0; transform: translateY(-4px); } }
 .category-menu { inset-inline: 0; border-inline: 0; }
@@ -92,7 +94,7 @@ h3 { line-height: 1.08; }
 .shop-menu svg { width: 14px; height: 14px; flex: none; }
 .category-menu-feature img { width: 100%; height: auto; aspect-ratio: 5 / 4; object-fit: cover; }
 .category-menu-feature span { padding-top: 9px; font-size: 13px; font-weight: 600; }
-.collection-menu { right: 0; min-width: 220px; padding: 16px 20px; font-size: 14px; }
+.collection-menu { left: 50%; translate: -50% 0; min-width: 220px; padding: 16px 20px; font-size: 14px; }
 
 /* Campaign cuts, diagonal wipe, and editorial type */
 .campaign { overflow: hidden; isolation: isolate; background: var(--black); color: var(--paper); }
