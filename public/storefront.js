@@ -530,12 +530,120 @@ function accountPage() {
     <div class="account-grid"><a href="/cart"><strong>${bagCount()}</strong><span>In your bag</span></a><a href="/wishlist"><strong>${state.wishlist.size}</strong><span>Saved pieces</span></a></div></section>`;
 }
 
+let checkoutScript;
+let testOrder;
+
 function checkoutPage() {
-  return `<section class="wrap simple-page account-page"><p class="eyebrow">Checkout</p><h1>Not open, yet.</h1>
-    <p class="page-intro">Payments are awaiting setup. Your bag stays saved on this device until checkout opens.</p>
-    <button class="button button-wine" type="button" disabled>Place order · Unavailable</button>
-    <div class="checkout-newsletter"><p>Be told when checkout opens.</p>${newsletterForm()}</div>
-    ${linkButton('Back to bag', '/cart', 'text-link eyebrow')}</section>`;
+  return `<section class="wrap simple-page account-page"><p class="eyebrow">Dazzling Darlings</p><h1>Checkout</h1>
+    <p class="page-intro" data-checkout-status role="status">${bagCount() ? 'Checking payment availability…' : 'Your bag is empty.'}</p>
+    ${bagCount() ? `<form class="field-form" data-form="checkout" hidden>
+      <p>Bag subtotal <strong>${price(subtotal())}</strong></p>
+      <button class="button button-black" type="submit" disabled>Open Razorpay test checkout</button>
+      </form>` : ''}
+    <p>${linkButton('Back to bag', '/cart', 'text-link eyebrow')}</p></section>`;
+}
+
+async function checkoutRequest(data) {
+  const response = await fetch('/api/checkout', data ? {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data)
+  } : {});
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error || 'Checkout is temporarily unavailable.');
+  return result;
+}
+
+async function showCheckout() {
+  const form = main.querySelector('[data-form="checkout"]');
+  const status = main.querySelector('[data-checkout-status]');
+  if (!form) return;
+  const config = inFile ? {} : await checkoutRequest().catch(() => ({}));
+  const enabled = config.mode === 'test';
+  status.textContent = enabled
+    ? 'Razorpay test checkout. No real charges or shipments.'
+    : 'Online checkout is currently unavailable.';
+  form.hidden = !enabled;
+  form.querySelector('button').disabled = !enabled;
+}
+
+function loadRazorpay() {
+  if (window.Razorpay) return Promise.resolve();
+  if (!checkoutScript) {
+    checkoutScript = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+      script.onload = resolve;
+      script.onerror = () => {
+        checkoutScript = undefined;
+        script.remove();
+        reject(new Error('Razorpay could not load. Please try again.'));
+      };
+      document.head.append(script);
+    });
+  }
+  return checkoutScript;
+}
+
+async function startCheckout(form) {
+  const status = main.querySelector('[data-checkout-status]');
+  const button = form.querySelector('button');
+  if (button.disabled) return;
+  const items = Object.entries(state.bag).map(([slug, quantity]) => ({ slug, quantity }));
+  const bag = JSON.stringify(items);
+  button.disabled = true;
+  status.textContent = 'Opening Razorpay…';
+  let verificationStarted = false;
+  const finish = async (action, payment = {}) => {
+    try {
+      const { captured, paymentId } = await checkoutRequest({
+        action, orderId: testOrder.orderId, amount: testOrder.amount, proof: testOrder.proof,
+        paymentId: payment.razorpay_payment_id, signature: payment.razorpay_signature
+      });
+      status.textContent = captured
+        ? 'Test payment confirmed. Reference: ' + paymentId
+        : 'No captured test payment found. You can reopen checkout to retry or check again.';
+      if (captured) {
+        testOrder = undefined;
+        button.hidden = true;
+      }
+      return captured;
+    } catch (error) {
+      status.textContent = error.message;
+      return false;
+    } finally {
+      button.disabled = false;
+    }
+  };
+  try {
+    await loadRazorpay();
+    if (testOrder?.bag !== bag) testOrder = { ...await checkoutRequest({ action: 'start', items }), bag };
+    else {
+      const order = testOrder;
+      if (await finish('status')) return;
+      testOrder = order;
+      button.disabled = true;
+    }
+    const checkout = new window.Razorpay({
+      key: testOrder.key, order_id: testOrder.orderId, amount: testOrder.amount,
+      currency: testOrder.currency, name: 'Dazzling Darlings', description: 'Test payment',
+      theme: { color: '#201a1b' },
+      handler(payment) {
+        verificationStarted = true;
+        status.textContent = 'Checking payment with Razorpay…';
+        void finish('verify', payment);
+      },
+      modal: {
+        ondismiss() {
+          if (!verificationStarted) void finish('status');
+        }
+      }
+    });
+    checkout.open();
+  } catch (error) {
+    status.textContent = error.message;
+    button.disabled = false;
+  }
 }
 
 function infoPage(page, slug) {
@@ -608,6 +716,7 @@ function render({ keepScroll = false } = {}) {
   else if (area === 'checkout') markup = checkoutPage();
   else markup = notFound();
   main.innerHTML = markup;
+  if (area === 'checkout') void showCheckout();
   title = main.querySelector('h1')?.textContent;
   document.title = title && area ? title + ' · Dazzling Darlings' : 'Dazzling Darlings · Jewellery Atelier';
   if (!area) {
@@ -917,6 +1026,7 @@ document.addEventListener('submit', event => {
   const values = Object.fromEntries(new FormData(form));
   if (type === 'search') { searchFor(values.query); return; }
   if (type === 'filters') return;
+  if (type === 'checkout') { void startCheckout(form); return; }
   const key = { contact: 'messages', newsletter: 'newsletter', review: 'reviews' }[type];
   if (!key) return;
   const existing = load(key, []);

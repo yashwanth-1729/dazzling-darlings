@@ -3,6 +3,7 @@ import { stat } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { checkout, webhook } from './lib/razorpay.mjs';
 
 const root = fileURLToPath(new URL('./public/', import.meta.url));
 const contentTypes = {
@@ -16,16 +17,17 @@ const contentTypes = {
 const port = Number(process.env.PORT || 4173);
 
 createServer(async (request, response) => {
-  if (!['GET', 'HEAD'].includes(request.method)) {
-    response.writeHead(405, { Allow: 'GET, HEAD' }).end();
-    return;
-  }
-
   let pathname;
   try {
     pathname = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
   } catch {
     response.writeHead(400).end();
+    return;
+  }
+  if (pathname === '/api/checkout') return checkout(request, response);
+  if (pathname === '/api/razorpay-webhook') return webhook(request, response);
+  if (!['GET', 'HEAD'].includes(request.method)) {
+    response.writeHead(405, { Allow: 'GET, HEAD' }).end();
     return;
   }
 
