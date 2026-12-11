@@ -513,3 +513,6 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 @media (prefers-reduced-motion: reduce) {
   .tile-carousel-controls [data-action="toggle-carousel"] { display: none; }
 }
+
+[data-checkout-address] { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr)); gap: 14px 18px; padding: 0; border: 0; }
+[data-checkout-address] legend { margin-bottom: 14px; }

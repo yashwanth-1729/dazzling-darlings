@@ -1,8 +1,11 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "buildCommand": "npm run check",
+  "buildCommand": "npm run build",
   "outputDirectory": "public",
+  "headers": [
+    { "source": "/(checkout|cart|wishlist|account)", "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }] }
+  ],
   "rewrites": [
     { "source": "/collections/:path*", "destination": "/index.html" },
     { "source": "/products/:path*", "destination": "/index.html" },

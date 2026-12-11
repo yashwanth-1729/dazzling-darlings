@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://dazzlingdarlingss.com/sitemap.xml

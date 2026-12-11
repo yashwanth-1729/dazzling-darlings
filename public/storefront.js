@@ -531,40 +531,92 @@ function accountPage() {
 }
 
 let checkoutScript;
-let testOrder;
+let checkoutEndpoint;
+let activeCheckout = false;
+const attemptKey = 'dd-checkout-attempt';
 
 function checkoutPage() {
+  const fields = [
+    ['First name', 'firstName', 'given-name', 60],
+    ['Last name', 'lastName', 'family-name', 60],
+    ['Email', 'email', 'email', 254, 'email'],
+    ['Mobile number', 'phone', 'tel-national', 16, 'tel'],
+    ['Street address', 'address', 'address-line1', 180],
+    ['Apartment or landmark (optional)', 'address2', 'address-line2', 180],
+    ['City', 'city', 'address-level2', 70],
+    ['State or union territory', 'state', 'address-level1', 70],
+    ['PIN code', 'pin', 'postal-code', 6]
+  ];
+  const inputs = fields.map(([label, name, autocomplete, max, type = 'text']) =>
+    `<label>${label}<input name="${name}" type="${type}" autocomplete="${autocomplete}" maxlength="${max}"
+      ${name === 'address2' ? '' : 'required'} ${name === 'pin' ? 'inputmode="numeric" pattern="[1-9][0-9]{5}"' : ''}></label>`).join('');
   return `<section class="wrap simple-page account-page"><p class="eyebrow">Dazzling Darlings</p><h1>Checkout</h1>
     <p class="page-intro" data-checkout-status role="status">${bagCount() ? 'Checking payment availability…' : 'Your bag is empty.'}</p>
     ${bagCount() ? `<form class="field-form" data-form="checkout" hidden>
-      <p>Bag subtotal <strong>${price(subtotal())}</strong></p>
-      <button class="button button-black" type="submit" disabled>Open Razorpay test checkout</button>
-      </form>` : ''}
+      <fieldset data-checkout-address><legend>Delivery in India</legend>${inputs}</fieldset>
+      <p>Delivery details are stored with your order and shared with Shiprocket when a shipment is created.</p>
+      <p data-checkout-total></p>
+      <button class="button button-black" type="submit" disabled>Continue to Razorpay</button>
+    </form>` : ''}
     <p>${linkButton('Back to bag', '/cart', 'text-link eyebrow')}</p></section>`;
 }
 
 async function checkoutRequest(data) {
-  const response = await fetch('/api/checkout', data ? {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(data)
+  const response = await fetch(checkoutEndpoint, data ? {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data)
   } : {});
   const result = await response.json();
   if (!response.ok) throw new Error(result.error || 'Checkout is temporarily unavailable.');
   return result;
 }
 
+function readAttempt() {
+  try { return JSON.parse(sessionStorage.getItem(attemptKey)); } catch { return null; }
+}
+
+function saveAttempt(attempt) {
+  try {
+    if (attempt) sessionStorage.setItem(attemptKey, JSON.stringify(attempt));
+    else sessionStorage.removeItem(attemptKey);
+  } catch {
+    // Checkout remains usable when browser storage is blocked.
+  }
+}
+
+function currentBagItems() {
+  return Object.entries(state.bag).sort(([a], [b]) => a.localeCompare(b))
+    .map(([slug, quantity]) => ({ slug, quantity }));
+}
+
 async function showCheckout() {
   const form = main.querySelector('[data-form="checkout"]');
-  const status = main.querySelector('[data-checkout-status]');
   if (!form) return;
-  const config = inFile ? {} : await checkoutRequest().catch(() => ({}));
-  const enabled = config.mode === 'test';
-  status.textContent = enabled
-    ? 'Razorpay test checkout. No real charges or shipments.'
-    : 'Online checkout is currently unavailable.';
-  form.hidden = !enabled;
-  form.querySelector('button').disabled = !enabled;
+  const status = main.querySelector('[data-checkout-status]');
+  const config = await (async () => {
+    if (inFile) return {};
+    const settings = await (await fetch('/runtime.json')).json();
+    if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(settings.checkoutOrigin || '')) return {};
+    checkoutEndpoint = settings.checkoutOrigin + '/functions/v1/checkout';
+    return checkoutRequest();
+  })().catch(() => ({}));
+  if (!['test', 'live'].includes(config.mode)) {
+    status.textContent = 'Online checkout is currently unavailable.';
+    return;
+  }
+  form.dataset.mode = config.mode;
+  form.hidden = false;
+  const previous = readAttempt();
+  const resumable = previous?.ready && previous.mode === config.mode && previous.bag === JSON.stringify(currentBagItems());
+  form.querySelector('fieldset').hidden = Boolean(resumable);
+  form.querySelector('fieldset').disabled = Boolean(resumable);
+  const button = form.querySelector('button');
+  button.disabled = false;
+  if (resumable) button.textContent = 'Resume payment';
+  status.textContent = config.mode === 'test'
+    ? 'Test Mode. Use sample delivery details. No payment will be charged or shipped.'
+    : 'Enter your delivery details and pay securely through Razorpay.';
+  form.querySelector('[data-checkout-total]').textContent = 'Total ' + price(subtotal() + config.shippingPaise / 100)
+    + ' including ' + price(config.shippingPaise / 100) + ' delivery';
 }
 
 function loadRazorpay() {
@@ -585,64 +637,91 @@ function loadRazorpay() {
   return checkoutScript;
 }
 
-async function startCheckout(form) {
+async function startCheckout(form, delivery) {
   const status = main.querySelector('[data-checkout-status]');
   const button = form.querySelector('button');
-  if (button.disabled) return;
-  const items = Object.entries(state.bag).map(([slug, quantity]) => ({ slug, quantity }));
-  const bag = JSON.stringify(items);
+  if (activeCheckout || button.disabled || !form.dataset.mode) return;
+  activeCheckout = true;
   button.disabled = true;
-  status.textContent = 'Opening Razorpay…';
-  let verificationStarted = false;
-  const finish = async (action, payment = {}) => {
-    try {
-      const { captured, paymentId } = await checkoutRequest({
-        action, orderId: testOrder.orderId, amount: testOrder.amount, proof: testOrder.proof,
-        paymentId: payment.razorpay_payment_id, signature: payment.razorpay_signature
-      });
-      status.textContent = captured
-        ? 'Test payment confirmed. Reference: ' + paymentId
-        : 'No captured test payment found. You can reopen checkout to retry or check again.';
-      if (captured) {
-        testOrder = undefined;
-        button.hidden = true;
+  status.textContent = 'Preparing your order…';
+  const items = currentBagItems();
+  const bag = JSON.stringify(items);
+  const mode = form.dataset.mode;
+  const previous = readAttempt();
+  const attempt = previous?.mode === mode && previous.bag === bag
+    ? previous : { mode, bag, token: crypto.randomUUID(), ready: false };
+  saveAttempt(attempt);
+
+  function unlock() {
+    activeCheckout = false;
+    button.disabled = false;
+  }
+
+  function displayPayment(result) {
+    if (!result.captured) {
+      status.textContent = 'Payment has yet to be confirmed. Resume checkout to check again.';
+      return;
+    }
+    saveAttempt(null);
+    button.hidden = true;
+    status.textContent = 'Payment confirmed. Order reference ' + result.reference + '.';
+    if (mode === 'live') {
+      for (const { slug, quantity } of items) {
+        updateBag(slug, (state.bag[slug] || 0) - quantity);
       }
-      return captured;
+    }
+  }
+
+  async function confirm(action, payment = {}) {
+    try {
+      displayPayment(await checkoutRequest({
+        action, attempt: attempt.token, paymentId: payment.razorpay_payment_id,
+        signature: payment.razorpay_signature
+      }));
     } catch (error) {
       status.textContent = error.message;
-      return false;
     } finally {
-      button.disabled = false;
+      unlock();
     }
-  };
+  }
+
   try {
     await loadRazorpay();
-    if (testOrder?.bag !== bag) testOrder = { ...await checkoutRequest({ action: 'start', items }), bag };
-    else {
-      const order = testOrder;
-      if (await finish('status')) return;
-      testOrder = order;
-      button.disabled = true;
+    const order = await checkoutRequest(attempt.ready
+      ? { action: 'resume', attempt: attempt.token }
+      : { action: 'start', attempt: attempt.token, items, delivery });
+    if (order.captured) {
+      displayPayment(order);
+      unlock();
+      return;
     }
-    const checkout = new window.Razorpay({
-      key: testOrder.key, order_id: testOrder.orderId, amount: testOrder.amount,
-      currency: testOrder.currency, name: 'Dazzling Darlings', description: 'Test payment',
+    attempt.ready = true;
+    attempt.prefill = attempt.prefill ?? {
+      name: [delivery.firstName, delivery.lastName].map(value => value?.trim()).filter(Boolean).join(' '),
+      email: delivery.email?.trim() || '',
+      contact: (delivery.phone || '').trim().replace(/^\+91\s*/, '').replace(/[ -]/g, '')
+    };
+    saveAttempt(attempt);
+    form.querySelector('fieldset').disabled = true;
+    form.querySelector('fieldset').hidden = true;
+    button.textContent = 'Resume payment';
+    form.querySelector('[data-checkout-total]').textContent = 'Order total ' + price(order.amount / 100);
+    let verifying = false;
+    new window.Razorpay({
+      key: order.key, order_id: order.orderId, amount: order.amount, currency: order.currency,
+      name: 'Dazzling Darlings', description: mode === 'test' ? 'Test payment' : 'Online order',
+      prefill: attempt.prefill,
       theme: { color: '#201a1b' },
       handler(payment) {
-        verificationStarted = true;
-        status.textContent = 'Checking payment with Razorpay…';
-        void finish('verify', payment);
+        verifying = true;
+        status.textContent = 'Confirming payment…';
+        void confirm('verify', payment);
       },
-      modal: {
-        ondismiss() {
-          if (!verificationStarted) void finish('status');
-        }
-      }
-    });
-    checkout.open();
+      modal: { ondismiss() { if (!verifying) void confirm('status'); } }
+    }).open();
   } catch (error) {
     status.textContent = error.message;
-    button.disabled = false;
+    unlock();
   }
 }
 
@@ -1026,7 +1105,7 @@ document.addEventListener('submit', event => {
   const values = Object.fromEntries(new FormData(form));
   if (type === 'search') { searchFor(values.query); return; }
   if (type === 'filters') return;
-  if (type === 'checkout') { void startCheckout(form); return; }
+  if (type === 'checkout') { void startCheckout(form, values); return; }
   const key = { contact: 'messages', newsletter: 'newsletter', review: 'reviews' }[type];
   if (!key) return;
   const existing = load(key, []);

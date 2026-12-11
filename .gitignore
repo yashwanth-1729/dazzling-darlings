@@ -3,3 +3,8 @@
 .env*
 node_modules/
 Dazzling-Darlings.html
+public/runtime.json
+public/sitemap.xml
+supabase/functions/_shared/catalog.generated.mjs
+supabase/.temp/
+.vercel

@@ -3,13 +3,15 @@ import { stat } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkout, webhook } from './lib/razorpay.mjs';
 
 const root = fileURLToPath(new URL('./public/', import.meta.url));
 const contentTypes = {
   '.css': 'text/css; charset=utf-8',
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.txt': 'text/plain; charset=utf-8',
+  '.xml': 'application/xml; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.webp': 'image/webp',
   '.woff2': 'font/woff2'
@@ -24,8 +26,6 @@ createServer(async (request, response) => {
     response.writeHead(400).end();
     return;
   }
-  if (pathname === '/api/checkout') return checkout(request, response);
-  if (pathname === '/api/razorpay-webhook') return webhook(request, response);
   if (!['GET', 'HEAD'].includes(request.method)) {
     response.writeHead(405, { Allow: 'GET, HEAD' }).end();
     return;
