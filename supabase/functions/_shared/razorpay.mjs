@@ -3,6 +3,7 @@ import process from 'node:process';
 import { Buffer } from 'node:buffer';
 import { products } from './catalog.generated.mjs';
 import { ordersDatabase } from './checkout-orders.mjs';
+import { shippingForPin, shippingRange, validIndiaPin } from './shipping.mjs';
 
 const catalog = new Map(products.map(product => [product.slug, product]));
 const orderPattern = /^order_[a-zA-Z0-9]+$/;
@@ -151,13 +152,15 @@ async function startOrder(config, data, attemptHash) {
   const requestHash = digest(JSON.stringify({
     items: lines.map(({ slug, quantity }) => [slug, quantity]), delivery
   }));
+  const shipping = shippingForPin(delivery.pin, config.shippingPaise);
+  if (!shipping) throw new CheckoutError(400, 'Enter a valid six-digit Indian PIN code.');
   const subtotal = lines.reduce((total, line) => total + line.unitAmount * line.quantity, 0);
-  const amount = subtotal + config.shippingPaise;
+  const amount = subtotal + shipping.paise;
   if (!Number.isSafeInteger(amount) || amount > 2_147_483_647) throw new CheckoutError(400, 'The bag total is too large.');
 
   let order = await config.db.reserve({
     mode: config.mode, attempt_hash: attemptHash, request_hash: requestHash,
-    subtotal_paise: subtotal, shipping_paise: config.shippingPaise, items: lines, delivery
+    subtotal_paise: subtotal, shipping_paise: shipping.paise, items: lines, delivery
   });
   if (order.request_hash !== requestHash) {
     throw new CheckoutError(409, 'This checkout attempt has different delivery details or items. Restore the original details or start a new checkout.');
@@ -189,8 +192,17 @@ async function reconcile(config, order, paymentId) {
 export async function checkout(request) {
   const config = merchant();
   if (request.method === 'GET') {
-    return respond(200, config
-      ? { mode: config.mode, shippingPaise: config.shippingPaise } : { mode: 'disabled' });
+    if (!config) return respond(200, { mode: 'disabled' });
+    const pin = new URL(request.url).searchParams.get('pin');
+    const quoteResult = validIndiaPin(pin) ? shippingForPin(pin, config.shippingPaise) : null;
+    return respond(200, {
+      mode: config.mode,
+      shippingPaise: config.shippingPaise,
+      shipping: config.shippingPaise > 0
+        ? { mode: 'flat', minPaise: config.shippingPaise, maxPaise: config.shippingPaise }
+        : shippingRange,
+      ...(quoteResult ? { quote: quoteResult } : {})
+    });
   }
   if (request.method !== 'POST') {
     return respond(405, { error: 'Method not allowed.' }, { Allow: 'GET, POST' });

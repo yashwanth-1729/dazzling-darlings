@@ -117,7 +117,8 @@ export const pages = {
       'Returns and exchanges are accepted for damaged pieces or size-related issues when reported within 24 hours of delivery with a clear unboxing video. Approved refunds are initiated within 15 days of receiving the returned item. Reach us at dazzlingdarlingss.customercare@gmail.com for assistance.'
     ],
     definitions: [
-      ['Dispatch & delivery', '1–2 business days dispatch · 5–7 business days across India'],
+      ['Dispatch & delivery', '1–2 business days dispatch · 2–8 business days via Shiprocket'],
+      ['Delivery charges', 'Calculated by PIN code: ₹49 Dehradun · ₹69 North & NCR · ₹79 Rest of India · ₹99 Northeast, J&K & Islands'],
       ['Payment methods', 'Prepaid online via Razorpay (UPI, cards, netbanking, wallets)'],
       ['Returns & exchanges', 'Within 24 hours of delivery with unboxing video'],
       ['Customer care', 'dazzlingdarlingss.customercare@gmail.com (24–48 hr reply)']

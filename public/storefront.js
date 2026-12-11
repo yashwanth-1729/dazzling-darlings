@@ -586,6 +586,18 @@ function currentBagItems() {
     .map(([slug, quantity]) => ({ slug, quantity }));
 }
 
+function estimateShipping(pin, config) {
+  if (config.shipping?.mode === 'flat' || config.shippingPaise > 0) {
+    return { label: 'Standard India delivery', paise: config.shippingPaise, days: '5–7 business days' };
+  }
+  const clean = (pin || '').trim();
+  if (!/^[1-9]\d{5}$/.test(clean)) return null;
+  if (clean.startsWith('248')) return { label: 'Dehradun local', paise: 4900, days: '2–3 business days' };
+  if (/^(18|19|78|79|744|68255)/.test(clean)) return { label: 'Northeast, J&K & Islands', paise: 9900, days: '5–8 business days' };
+  if (/^(1[1-7]|2[0-8]|3[0-4])/.test(clean)) return { label: 'North India & NCR', paise: 6900, days: '3–5 business days' };
+  return { label: 'Rest of India', paise: 7900, days: '4–6 business days' };
+}
+
 async function showCheckout() {
   const form = main.querySelector('[data-form="checkout"]');
   if (!form) return;
@@ -613,8 +625,26 @@ async function showCheckout() {
   status.textContent = config.mode === 'test'
     ? 'Test Mode. Use sample delivery details. No payment will be charged or shipped.'
     : 'Enter your delivery details and pay securely through Razorpay.';
-  form.querySelector('[data-checkout-total]').textContent = 'Total ' + price(subtotal() + config.shippingPaise / 100)
-    + ' including ' + price(config.shippingPaise / 100) + ' delivery';
+  const totalEl = form.querySelector('[data-checkout-total]');
+  const pinInput = form.elements.pin;
+  function updateTotal() {
+    const quote = estimateShipping(pinInput?.value, config);
+    if (quote) {
+      totalEl.textContent = 'Total ' + price(subtotal() + quote.paise / 100)
+        + ' (' + price(subtotal()) + ' + ' + price(quote.paise / 100) + ' ' + quote.label + ' delivery · ' + quote.days + ')';
+    } else {
+      const min = (config.shipping?.minPaise ?? 4900) / 100;
+      const max = (config.shipping?.maxPaise ?? 9900) / 100;
+      totalEl.textContent = 'Subtotal ' + price(subtotal()) + ' + ' + price(min) + '–' + price(max)
+        + ' Shiprocket delivery (enter your 6-digit PIN code to calculate)';
+    }
+  }
+  if (resumable) {
+    totalEl.textContent = 'Subtotal ' + price(subtotal()) + ' + delivery calculated for your saved PIN code';
+  } else {
+    updateTotal();
+    pinInput?.addEventListener('input', updateTotal);
+  }
 }
 
 function loadRazorpay() {

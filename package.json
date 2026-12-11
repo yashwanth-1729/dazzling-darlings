@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "start": "node server.mjs",
-    "check": "node --check server.mjs && node --check supabase/functions/_shared/razorpay.mjs && node --check supabase/functions/_shared/checkout-orders.mjs && node --check supabase/functions/_shared/shiprocket.mjs && node --check scripts/build-storefront.mjs && node --check scripts/prepare-checkout-catalog.mjs && node --check scripts/import-smartbiz.mjs && node --check scripts/fulfill-order.mjs && node --check public/imported-catalog.js && node --check public/catalog.js && node --check public/storefront.js",
+    "check": "node --check server.mjs && node --check supabase/functions/_shared/shipping.mjs && node --check supabase/functions/_shared/razorpay.mjs && node --check supabase/functions/_shared/checkout-orders.mjs && node --check supabase/functions/_shared/shiprocket.mjs && node --check scripts/build-storefront.mjs && node --check scripts/prepare-checkout-catalog.mjs && node --check scripts/import-smartbiz.mjs && node --check scripts/fulfill-order.mjs && node --check public/imported-catalog.js && node --check public/catalog.js && node --check public/storefront.js",
     "build": "npm run check && node scripts/build-storefront.mjs",
     "prepare:checkout": "node scripts/prepare-checkout-catalog.mjs"
   },
