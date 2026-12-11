@@ -52,8 +52,8 @@ const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const lookup = new Map(products.map(product => [product.slug, product]));
 const categoryName = slug => categories.find(category => category[0] === slug)?.[1] || 'All pieces';
 const collections = new Map(curatedCollections);
-const featuredCollections = curatedCollections.filter(([slug]) => slug === 'trending-right-now');
-const categoryCollections = curatedCollections.filter(([slug]) => slug !== 'trending-right-now');
+const featuredCollections = curatedCollections;
+const categoryCollections = [];
 const newArrivalsPath = '/collections/new-in?sort=newest';
 const pageSize = 24;
 const priceCap = Math.ceil(Math.max(...products.flatMap(p => [p.price, ...(p.variants || []).map(v => v.price)])) / 100) * 100;
@@ -277,9 +277,7 @@ function collectionTiles() {
   if (!featuredCollections.length) return '';
   return `<section class="wrap section" aria-label="Curated collections">
     ${heading('Collections', 'Explore the edits')}
-    ${featuredCollections.length === 1
-      ? `<div class="category-grid">${collectionTile(...featuredCollections[0])}</div>`
-      : tileCarousel(featuredCollections.map(([slug, title]) => collectionTile(slug, title)), 'Collections', 'collections-track', true)}
+    <div class="category-grid">${featuredCollections.map(([slug, title]) => collectionTile(slug, title)).join('')}</div>
   </section>`;
 }
 
