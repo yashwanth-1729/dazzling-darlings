@@ -732,7 +732,10 @@ function infoPage(page, slug) {
   return `<article class="wrap info-page"><p class="eyebrow">${page.label}</p><h1>${page.title}</h1><div class="info-grid">
     <figure class="study"><img src="${image(page.image)}" alt=""><figcaption class="eyebrow">Editorial image · illustrative</figcaption></figure>
     <div class="prose">${(page.paragraphs || []).map(paragraph => `<p>${paragraph}</p>`).join('')}
-    ${page.definitions ? '<dl>' + page.definitions.map(label => `<div><dt>${label}</dt><dd>Awaiting confirmation</dd></div>`).join('') + '</dl>' : ''}
+    ${page.definitions ? '<dl>' + page.definitions.map(item => {
+      const [label, value] = Array.isArray(item) ? item : [item, 'Awaiting confirmation'];
+      return `<div><dt>${label}</dt><dd>${value}</dd></div>`;
+    }).join('') + '</dl>' : ''}
     ${slug === 'faq' ? faqList() : ''}
     ${slug === 'contact' ? form : ''}
     ${slug === 'gifting' ? '<div class="inline-links">' + linkButton('Browse the edit', '/collections/all') + linkButton('Read the gifting note', '/journal/a-gift-that-fits', 'eyebrow text-link') + '</div>' : ''}

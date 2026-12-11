@@ -112,25 +112,33 @@ export const pages = {
   faq: { label: 'FAQ', title: 'Questions, answered', image: 'editorial-earrings.webp' },
   shipping: {
     label: 'Delivery and returns', title: 'Shipping', image: 'editorial-shipping.webp',
-    paragraphs: ['Delivery regions, timelines, charges and returns will be confirmed before checkout opens.'],
-    definitions: ['Free shipping threshold', 'Cash on delivery', 'Returns window', 'Warranty']
+    paragraphs: [
+      'Orders across India are usually dispatched within 1–2 business days and delivered within approximately 5–7 business days via Shiprocket. Any applicable delivery charge is shown clearly at checkout before payment.',
+      'Returns and exchanges are accepted for damaged pieces or size-related issues when reported within 24 hours of delivery with a clear unboxing video. Approved refunds are initiated within 15 days of receiving the returned item. Reach us at dazzlingdarlingss.customercare@gmail.com for assistance.'
+    ],
+    definitions: [
+      ['Dispatch & delivery', '1–2 business days dispatch · 5–7 business days across India'],
+      ['Payment methods', 'Prepaid online via Razorpay (UPI, cards, netbanking, wallets)'],
+      ['Returns & exchanges', 'Within 24 hours of delivery with unboxing video'],
+      ['Customer care', 'dazzlingdarlingss.customercare@gmail.com (24–48 hr reply)']
+    ]
   },
   contact: {
     label: 'Write to us', title: 'Contact', image: 'editorial-pearls.webp',
-    paragraphs: ['Questions about a piece, a gift, or the atelier? Leave a message in the form below.']
+    paragraphs: ['Questions about a piece, a gift, or the atelier? Email dazzlingdarlingss.customercare@gmail.com or leave a message in the form below.']
   },
   privacy: {
     label: 'Your information', title: 'Privacy', image: 'editorial-bangles.webp',
     paragraphs: [
-      'This reconstruction saves your bag, wishlist and preview form entries in this browser. It does not send those entries to the atelier.',
-      'You can remove saved information by clearing this site’s browser data.'
+      'Your bag and wishlist are stored locally in your browser so you can pick up where you left off. When you place an order, we collect your name, contact details and India delivery address solely to process payment through Razorpay, record your order, and arrange delivery through Shiprocket.',
+      'We never store your card, UPI or banking credentials on our servers—all payments are handled securely by Razorpay. To request removal of order contact data or ask a privacy question, email dazzlingdarlingss.customercare@gmail.com.'
     ]
   },
   terms: {
     label: 'The fine print', title: 'Terms', image: 'editorial-solitaire.webp',
     paragraphs: [
-      'This is a preview site. Products, prices and images do not constitute an offer for sale. Checkout is unavailable.',
-      'The atelier will publish its terms of sale, including returns and warranty, before checkout opens.'
+      'All prices on Dazzling Darlings are listed in Indian Rupees (INR). Orders are confirmed once payment is verified via Razorpay, and availability is subject to current stock.',
+      'Returns and exchanges apply to damaged pieces or size issues reported with an unboxing video within 24 hours of delivery, with approved refunds processed within 15 days of return receipt. For support, write to dazzlingdarlingss.customercare@gmail.com.'
     ]
   }
 };
