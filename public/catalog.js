@@ -88,10 +88,10 @@ export const pages = {
   about: {
     label: 'Our story', title: 'About Us', image: 'editorial-atelier.webp',
     paragraphs: [
-      'Hello! I’m <mark class="story-marker">Saina Chaudhary</mark>, the 21-year-old founder of <mark class="story-marker">DAZZLINGDARLINGSS</mark>. What started as a passion for jewellery turned into a dream of creating a brand where stylish, trendy and good-quality jewellery doesn’t have to come with an expensive price tag.',
+      'Hello! I’m <strong class="story-marker">Saina Chaudhary</strong>, the 21-year-old founder of <strong class="story-marker">DAZZLINGDARLINGSS</strong>. What started as a passion for jewellery turned into a dream of creating a brand where stylish, trendy and good-quality jewellery doesn’t have to come with an expensive price tag.',
       'From minimal everyday essentials and chic office-wear pieces to trending designs and statement-making party jewellery, we bring you styles for every mood, outfit and occasion. Whether you love keeping it subtle or going all out with your accessories, there’s always something for you!',
-      'But we believe jewellery should do more than just look good. It should fit effortlessly into your lifestyle too. That’s why we bring you <mark class="story-marker">anti-tarnish jewellery</mark> that you can wear while showering, sweating, travelling or going about your everyday routine. No saving your favourite pieces for special occasions — wear them whenever, wherever!',
-      'If you love jewellery that’s <mark class="story-marker">stylish, affordable and always in trend</mark>, welcome to DAZZLINGDARLINGSS — where your favourite jewellery pieces are made to keep up with you, through every situation.'
+      'But we believe jewellery should do more than just look good. It should fit effortlessly into your lifestyle too. That’s why we bring you <strong class="story-marker">anti-tarnish jewellery</strong> that you can wear while showering, sweating, travelling or going about your everyday routine. No saving your favourite pieces for special occasions — wear them whenever, wherever!',
+      'If you love jewellery that’s <strong class="story-marker">stylish, affordable and always in trend</strong>, welcome to DAZZLINGDARLINGSS — where your favourite jewellery pieces are made to keep up with you, through every situation.'
     ]
   },
   care: {
