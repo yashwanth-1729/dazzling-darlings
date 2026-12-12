@@ -30,6 +30,8 @@ const pathFor = slug => '/products/' + slug;
 const embedded = document.querySelector('#embedded-assets');
 const assetData = embedded ? JSON.parse(embedded.textContent) : {};
 const image = name => assetData[name] || '/assets/' + name;
+let products = [...initialProducts];
+let bestSellers = [...initialBestSellers];
 for (const product of products) {
   if (product.image.startsWith('/assets/')) product.image = image(product.slug + '.webp');
 }
@@ -49,8 +51,6 @@ const menuDialog = document.querySelector('#menu-dialog');
 const reviewDialog = document.querySelector('#review-dialog');
 const photoDialog = document.querySelector('#photo-dialog');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-let products = [...initialProducts];
-let bestSellers = [...initialBestSellers];
 const lookup = new Map(products.map(product => [product.slug, product]));
 const categoryName = slug => categories.find(category => category[0] === slug)?.[1] || 'All pieces';
 const collections = new Map(curatedCollections);
