@@ -257,8 +257,8 @@ function renderShell(contentHtml) {
           <span>Atelier Admin · Live Operations</span>
         </a>
         <div class="topbar-actions">
-          <button type="button" class="btn btn-sm" id="btn-refresh">Refresh Data</button>
-          <a class="btn btn-sm" href="/" target="_blank" rel="noopener">View Storefront ↗</a>
+          <button type="button" class="btn btn-sm" id="btn-refresh" aria-label="Refresh data"><span class="hide-xs">Refresh Data</span><span class="show-xs">Refresh</span></button>
+          <a class="btn btn-sm" href="/" target="_blank" rel="noopener"><span class="hide-xs">View Storefront ↗</span><span class="show-xs">Store ↗</span></a>
           <button type="button" class="btn btn-sm btn-black" id="btn-logout">Sign out</button>
         </div>
       </div>
@@ -271,6 +271,20 @@ function renderShell(contentHtml) {
       </nav>
     </header>
     <main class="admin-main">${contentHtml}</main>
+    <nav class="mobile-bottom-nav" aria-label="Mobile admin navigation">
+      <a class="mobile-nav-item ${state.page === 'overview' ? 'is-active' : ''}" href="/admin" data-nav="/admin">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V9m6 10V5m6 14v-7m4 7H2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/></svg>
+        <span>Overview</span>
+      </a>
+      <a class="mobile-nav-item ${state.page === 'orders' ? 'is-active' : ''}" href="/admin/orders" data-nav="/admin/orders">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 7h12l-1 13H7L6 7Zm3 0V5a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+        <span>Orders</span>
+      </a>
+      <a class="mobile-nav-item ${state.page === 'products' ? 'is-active' : ''}" href="/admin/products" data-nav="/admin/products">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4V4Zm9 0h7v7h-7V4ZM4 13h7v7H4v-7Zm9 0h7v7h-7v-7Z" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
+        <span>Products</span>
+      </a>
+    </nav>
   </div>${renderModal()}`;
 }
 
@@ -561,7 +575,7 @@ function renderOverviewPage() {
   <section class="card">
     <div class="card-head">
       <h2>High-Purchasing Locations across India</h2>
-      <span>Animated shipping arcs from Dehradun hub · hover hotspots for totals</span>
+      <span>Animated shipping arcs from Dehradun hub · hover or tap hotspots for totals</span>
     </div>
     ${renderIndiaMap(paidOrders)}
   </section>`;
@@ -601,8 +615,8 @@ function renderOrdersPage() {
         <button type="button" data-mode="all" class="${state.modeFilter === 'all' ? 'is-active' : ''}">All (incl. Test)</button>
       </div>
     </div>
-    <div class="table-wrap">
-      <table>
+    <div class="table-wrap responsive-cards orders-table-wrap">
+      <table class="responsive-table orders-table">
         <thead>
           <tr>
             <th>Customer &amp; Contact</th>
@@ -619,29 +633,31 @@ function renderOrdersPage() {
             const fullName = `${d.firstName || ''} ${d.lastName || ''}`.trim() || 'Guest';
             const itemsList = (o.items || []).map(i => `<div><strong>${esc(i.name)}</strong> × ${i.quantity} <span style="color:var(--muted)">(${inr((i.unitAmount || 0) / 100)})</span></div>`).join('');
             const canShip = o.mode === 'live' && o.paid_at && !o.shiprocket_order_id;
+            const phoneLink = d.phone ? `<a href="tel:${esc(d.phone)}" style="text-decoration:underline;text-underline-offset:3px">${esc(d.phone)}</a>` : '';
+            const emailLink = d.email ? `<a href="mailto:${esc(d.email)}" style="word-break:break-all">${esc(d.email)}</a>` : '';
             return `<tr>
-              <td>
+              <td data-label="Customer" class="cell-customer">
                 <strong style="font-size:15.5px;display:block">${esc(fullName)}</strong>
-                <div style="color:var(--muted);font-size:13px">${esc(d.phone || '')} · ${esc(d.email || '')}</div>
+                <div style="color:var(--muted);font-size:13px">${phoneLink}${phoneLink && emailLink ? ' · ' : ''}${emailLink}</div>
                 <div style="color:var(--muted);font-size:12px;margin-top:4px">${formatDate(o.paid_at || o.created_at)}</div>
               </td>
-              <td>
+              <td data-label="Delivery">
                 <div>${esc(d.address || '')}${d.address2 ? ', ' + esc(d.address2) : ''}</div>
                 <div style="font-weight:600;margin-top:2px">${esc(d.city || '')}, ${esc(d.state || '')} — ${esc(d.pin || '')}</div>
               </td>
-              <td>${itemsList || '—'}</td>
-              <td style="white-space:nowrap;font-variant-numeric:tabular-nums">
+              <td data-label="Pieces">${itemsList || '—'}</td>
+              <td data-label="Amount" class="cell-amount" style="white-space:nowrap;font-variant-numeric:tabular-nums">
                 <strong style="font-size:16px;color:var(--wine)">${inr((o.amount_paise || 0) / 100)}</strong>
                 <div style="font-size:12.5px;color:var(--muted)">Items ${inr((o.subtotal_paise || 0) / 100)} + Ship ${inr((o.shipping_paise || 0) / 100)}</div>
               </td>
-              <td>
+              <td data-label="Payment">
                 <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px">
                   <span class="badge ${o.paid_at ? 'badge-green' : 'badge-amber'}">${o.paid_at ? 'Paid' : 'Pending'}</span>
                   <span class="badge ${o.mode === 'live' ? 'badge-wine' : 'badge-neutral'}">${esc(o.mode)}</span>
                 </div>
-                ${o.razorpay_payment_id ? `<div style="font-size:12px;color:var(--muted)">${esc(o.razorpay_payment_id)}</div>` : ''}
+                ${o.razorpay_payment_id ? `<div style="font-size:12px;color:var(--muted);word-break:break-all">${esc(o.razorpay_payment_id)}</div>` : ''}
               </td>
-              <td>
+              <td data-label="Shiprocket" class="cell-shiprocket">
                 ${o.shiprocket_order_id
                   ? `<span class="badge badge-green">Created</span><div style="font-size:12px;color:var(--muted);margin-top:4px">SR #${esc(o.shiprocket_order_id)}<br>Ship #${esc(o.shiprocket_shipment_id)}</div>`
                   : canShip
@@ -649,38 +665,38 @@ function renderOrdersPage() {
                     : `<span class="badge badge-neutral">${o.mode === 'test' ? 'Test Mode' : 'Awaiting Payment'}</span>`}
               </td>
             </tr>`;
-          }).join('') : `<tr><td colspan="6" class="empty-state">No matching orders found.</td></tr>`}
+          }).join('') : `<tr class="empty-row"><td colspan="6" class="empty-state">No matching orders found.</td></tr>`}
         </tbody>
       </table>
     </div>`;
   } else if (state.ordersSubTab === 'reviews') {
-    bodyHtml = `<div class="table-wrap"><table>
+    bodyHtml = `<div class="table-wrap responsive-cards"><table class="responsive-table">
       <thead><tr><th>Customer</th><th>Rating</th><th>Review</th><th>Date</th><th>Action</th></tr></thead>
       <tbody>${reviews.length ? reviews.map(r => `<tr>
-        <td><strong>${esc(r.name)}</strong></td>
-        <td style="color:var(--gold);letter-spacing:2px">${'★'.repeat(r.rating || 5)}</td>
-        <td>${esc(r.comment)}</td>
-        <td style="white-space:nowrap;color:var(--muted);font-size:13px">${formatDate(r.created_at)}</td>
-        <td><button type="button" class="btn btn-sm btn-danger" data-del-review="${esc(r.id)}">Delete</button></td>
-      </tr>`).join('') : `<tr><td colspan="5" class="empty-state">No customer reviews yet.</td></tr>`}</tbody>
+        <td data-label="Customer"><strong>${esc(r.name)}</strong></td>
+        <td data-label="Rating" style="color:var(--gold);letter-spacing:2px">${'★'.repeat(r.rating || 5)}</td>
+        <td data-label="Review">${esc(r.comment)}</td>
+        <td data-label="Date" style="white-space:nowrap;color:var(--muted);font-size:13px">${formatDate(r.created_at)}</td>
+        <td data-label="Action"><button type="button" class="btn btn-sm btn-danger" data-del-review="${esc(r.id)}">Delete</button></td>
+      </tr>`).join('') : `<tr class="empty-row"><td colspan="5" class="empty-state">No customer reviews yet.</td></tr>`}</tbody>
     </table></div>`;
   } else if (state.ordersSubTab === 'messages') {
-    bodyHtml = `<div class="table-wrap"><table>
+    bodyHtml = `<div class="table-wrap responsive-cards"><table class="responsive-table">
       <thead><tr><th>Name</th><th>Email</th><th>Message</th><th>Received</th></tr></thead>
       <tbody>${messages.length ? messages.map(m => `<tr>
-        <td><strong>${esc(m.name)}</strong></td>
-        <td><a href="mailto:${esc(m.email)}" style="color:var(--wine);text-decoration:underline">${esc(m.email)}</a></td>
-        <td>${esc(m.message)}</td>
-        <td style="white-space:nowrap;color:var(--muted);font-size:13px">${formatDate(m.created_at)}</td>
-      </tr>`).join('') : `<tr><td colspan="4" class="empty-state">No contact messages yet.</td></tr>`}</tbody>
+        <td data-label="Name"><strong>${esc(m.name)}</strong></td>
+        <td data-label="Email"><a href="mailto:${esc(m.email)}" style="color:var(--wine);text-decoration:underline;word-break:break-all">${esc(m.email)}</a></td>
+        <td data-label="Message">${esc(m.message)}</td>
+        <td data-label="Received" style="white-space:nowrap;color:var(--muted);font-size:13px">${formatDate(m.created_at)}</td>
+      </tr>`).join('') : `<tr class="empty-row"><td colspan="4" class="empty-state">No contact messages yet.</td></tr>`}</tbody>
     </table></div>`;
   } else {
-    bodyHtml = `<div class="table-wrap"><table>
+    bodyHtml = `<div class="table-wrap responsive-cards"><table class="responsive-table">
       <thead><tr><th>Subscriber Email</th><th>Joined</th></tr></thead>
       <tbody>${subscribers.length ? subscribers.map(s => `<tr>
-        <td><strong>${esc(s.email)}</strong></td>
-        <td style="color:var(--muted);font-size:13px">${formatDate(s.created_at)}</td>
-      </tr>`).join('') : `<tr><td colspan="2" class="empty-state">No newsletter subscribers yet.</td></tr>`}</tbody>
+        <td data-label="Email"><strong style="word-break:break-all">${esc(s.email)}</strong></td>
+        <td data-label="Joined" style="color:var(--muted);font-size:13px">${formatDate(s.created_at)}</td>
+      </tr>`).join('') : `<tr class="empty-row"><td colspan="2" class="empty-state">No newsletter subscribers yet.</td></tr>`}</tbody>
     </table></div>`;
   }
 
@@ -724,8 +740,8 @@ function renderProductsPage() {
     </div>
   </div>
 
-  <div class="toolbar">
-    <input class="input" id="prod-search" placeholder="Search by product name or category…" value="${esc(state.productSearch)}">
+  <div class="toolbar products-toolbar">
+    <input class="input toolbar-search" id="prod-search" placeholder="Search by product name or category…" value="${esc(state.productSearch)}">
     <select class="select" id="prod-cat-filter">
       <option value="all" ${state.productCategory === 'all' ? 'selected' : ''}>All Categories</option>
       ${CATEGORIES.map(([slug, label]) => `<option value="${slug}" ${state.productCategory === slug ? 'selected' : ''}>${esc(label)}</option>`).join('')}
@@ -736,11 +752,11 @@ function renderProductsPage() {
       <option value="in" ${state.productStock === 'in' ? 'selected' : ''}>In Stock (${inStockTotal})</option>
       <option value="out" ${state.productStock === 'out' ? 'selected' : ''}>Sold Out (${state.products.length - inStockTotal})</option>
     </select>
-    <span style="font-size:14px;color:var(--muted);margin-left:auto">Showing <strong>${filtered.length}</strong> pieces</span>
+    <span class="toolbar-count">Showing <strong>${filtered.length}</strong> pieces</span>
   </div>
 
-  <div class="table-wrap">
-    <table>
+  <div class="table-wrap products-table-wrap">
+    <table class="products-table">
       <thead>
         <tr>
           <th style="width:92px">Preview</th>
@@ -755,30 +771,30 @@ function renderProductsPage() {
         ${filtered.length ? filtered.map(p => {
           const cols = (p.collections || []).map(c => `<span class="badge badge-wine" style="margin-right:4px;margin-top:4px">${esc(c)}</span>`).join('');
           return `<tr>
-            <td><img class="product-thumb" src="${esc(p.image)}" alt="${esc(p.name)}" loading="lazy"></td>
-            <td class="product-title-cell">
+            <td class="prod-cell-thumb"><img class="product-thumb" src="${esc(p.image)}" alt="${esc(p.name)}" loading="lazy"></td>
+            <td class="product-title-cell prod-cell-info">
               <strong>${esc(p.name)}</strong>
               <small>${(p.images || []).length || 1} photo${((p.images || []).length || 1) === 1 ? '' : 's'}${p.finish ? ' · ' + esc(p.finish) + ' tone' : ''}</small>
               <div>${cols}</div>
             </td>
-            <td><span class="badge badge-neutral">${esc(CATEGORY_MAP.get(p.category) || p.category)}</span></td>
-            <td style="white-space:nowrap;font-variant-numeric:tabular-nums">
+            <td class="prod-cell-cat"><span class="badge badge-neutral">${esc(CATEGORY_MAP.get(p.category) || p.category)}</span></td>
+            <td class="prod-cell-price" style="white-space:nowrap;font-variant-numeric:tabular-nums">
               <strong style="font-size:17px">${inr(p.price)}</strong>
               ${p.mrp > p.price ? `<div style="font-size:12.5px;color:var(--muted);text-decoration:line-through">${inr(p.mrp)}</div>` : ''}
             </td>
-            <td>
+            <td class="prod-cell-stock">
               <button type="button" class="stock-toggle ${p.in_stock ? 'in' : 'out'}" data-toggle-stock="${esc(p.slug)}">
                 ${p.in_stock ? 'In Stock' : 'Sold Out'}
               </button>
             </td>
-            <td>
+            <td class="prod-cell-actions">
               <div class="row-actions">
                 <button type="button" class="btn btn-sm" data-edit-product="${esc(p.slug)}">Edit</button>
                 <button type="button" class="btn btn-sm btn-danger" data-delete-product="${esc(p.slug)}">Remove</button>
               </div>
             </td>
           </tr>`;
-        }).join('') : `<tr><td colspan="6" class="empty-state">No products match your search or filter.</td></tr>`}
+        }).join('') : `<tr class="empty-row"><td colspan="6" class="empty-state">No products match your search or filter.</td></tr>`}
       </tbody>
     </table>
   </div>`;
@@ -863,8 +879,8 @@ function renderModal() {
               <input id="pf-file-upload" type="file" accept="image/webp,image/jpeg,image/png" multiple style="font-size:13.5px">
               <span style="font-size:13px;color:var(--muted)">Uploads directly to Supabase Storage as optimized WebP.</span>
             </div>
-            <div style="display:flex;gap:8px;margin-top:10px">
-              <input id="pf-url-input" class="input" placeholder="Or paste an image URL (https://…)" style="min-height:38px;font-size:14px">
+            <div class="url-add-row">
+              <input id="pf-url-input" class="input" placeholder="Or paste an image URL (https://…)">
               <button type="button" class="btn btn-sm" id="btn-add-img-url">Add URL</button>
             </div>
           </div>
@@ -953,21 +969,31 @@ function wireMapTooltips() {
     locMap.set(loc.label, entry);
   }
   const locations = [...locMap.values()].sort((a, b) => b.revenue - a.revenue);
+  const showTooltip = (loc, clientX, clientY) => {
+    const rect = box.getBoundingClientRect();
+    tip.innerHTML = `<strong>${esc(loc.label)}</strong><br>${loc.orders} ${loc.orders === 1 ? 'order' : 'orders'} · ${inr(loc.revenue)}`;
+    const maxLeft = Math.max(12, rect.width - 196);
+    const left = clientX ? Math.min(maxLeft, Math.max(12, clientX - rect.left + 12)) : 14;
+    const top = clientY ? Math.max(12, Math.min(rect.height - 64, clientY - rect.top - 52)) : 14;
+    tip.style.left = left + 'px';
+    tip.style.top = top + 'px';
+    tip.classList.add('is-visible');
+  };
   box.querySelectorAll('.map-hotspot').forEach(node => {
     const loc = locations[Number(node.dataset.locIdx)];
     if (!loc) return;
-    node.addEventListener('mouseenter', ev => {
-      const rect = box.getBoundingClientRect();
-      tip.innerHTML = `<strong>${esc(loc.label)}</strong><br>${loc.orders} ${loc.orders === 1 ? 'order' : 'orders'} · ${inr(loc.revenue)}`;
-      tip.style.left = Math.min(rect.width - 190, Math.max(12, ev.clientX - rect.left + 12)) + 'px';
-      tip.style.top = Math.max(12, ev.clientY - rect.top - 52) + 'px';
-      tip.classList.add('is-visible');
+    node.addEventListener('mouseenter', ev => showTooltip(loc, ev.clientX, ev.clientY));
+    node.addEventListener('click', ev => {
+      ev.stopPropagation();
+      showTooltip(loc, ev.clientX, ev.clientY);
     });
     node.addEventListener('mouseleave', () => tip.classList.remove('is-visible'));
   });
+  box.addEventListener('click', () => tip.classList.remove('is-visible'));
 }
 
 function render() {
+  document.body.classList.toggle('modal-open', Boolean(state.modal));
   if (!state.token) {
     renderLogin();
     return;
