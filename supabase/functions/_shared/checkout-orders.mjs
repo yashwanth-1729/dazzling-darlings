@@ -50,6 +50,21 @@ export function ordersDatabase() {
       if (!result.ok) throw new Error('Order database ping failed.');
       return true;
     },
+    async findProducts(slugs) {
+      if (!slugs.length) return [];
+      const endpoint = new URL('/rest/v1/products', url);
+      endpoint.search = new URLSearchParams({
+        select: 'slug,sku,name,price,in_stock',
+        slug: 'in.(' + slugs.map(s => '"' + s.replaceAll('"', '') + '"').join(',') + ')'
+      });
+      const result = await fetch(endpoint, {
+        method: 'GET',
+        headers: { apikey: key },
+        signal: AbortSignal.timeout(8_000)
+      });
+      if (!result.ok) throw new Error('Product catalog lookup failed.');
+      return result.json();
+    },
     findAttempt,
     findPaymentOrder,
     findFulfillable(id) {

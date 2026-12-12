@@ -83,13 +83,26 @@ async function razorpay({ key, secret }, path, body) {
   return result.json();
 }
 
-function quote(items) {
+async function quote(items, db) {
   if (!Array.isArray(items) || items.length < 1 || items.length > 40) {
     throw new CheckoutError(400, 'Your bag must contain between 1 and 40 different pieces.');
   }
+  const slugs = items.map(item => typeof item?.slug === 'string' ? item.slug : '').filter(Boolean);
+  let liveMap = null;
+  if (db && slugs.length === items.length) {
+    try {
+      const rows = await db.findProducts([...new Set(slugs)]);
+      if (Array.isArray(rows) && rows.length > 0) {
+        liveMap = new Map(rows.map(r => [r.slug, { slug: r.slug, sku: r.sku, name: r.name, price: Number(r.price), inStock: Boolean(r.in_stock) }]));
+      }
+    } catch {
+      liveMap = null;
+    }
+  }
+  const source = liveMap ?? catalog;
   const seen = new Set();
   return items.map(item => {
-    const product = catalog.get(item?.slug);
+    const product = source.get(item?.slug);
     const quantity = item?.quantity;
     const unitAmount = Math.round(product?.price * 100);
     if (!product?.inStock || !Number.isSafeInteger(unitAmount) || unitAmount <= 0
@@ -147,7 +160,7 @@ function checkoutDetails(config, order) {
 }
 
 async function startOrder(config, data, attemptHash) {
-  const lines = quote(data.items).sort((a, b) => a.slug.localeCompare(b.slug));
+  const lines = (await quote(data.items, config.db)).sort((a, b) => a.slug.localeCompare(b.slug));
   const delivery = deliveryDetails(data.delivery);
   const requestHash = digest(JSON.stringify({
     items: lines.map(({ slug, quantity }) => [slug, quantity]), delivery

@@ -1,4 +1,4 @@
-import { articles, bestSellers, catalogImported, categories, collectionMembership, curatedCollections, faqs, pages, products } from './catalog.js';
+import { articles, bestSellers as initialBestSellers, catalogImported, categories, collectionMembership, curatedCollections, faqs, pages, products as initialProducts } from './catalog.js';
 
 const icons = {
   search: '<circle cx="10.7" cy="10.7" r="6.7"/><path d="m16 16 4.5 4.5"/>',
@@ -49,6 +49,8 @@ const menuDialog = document.querySelector('#menu-dialog');
 const reviewDialog = document.querySelector('#review-dialog');
 const photoDialog = document.querySelector('#photo-dialog');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+let products = [...initialProducts];
+let bestSellers = [...initialBestSellers];
 const lookup = new Map(products.map(product => [product.slug, product]));
 const categoryName = slug => categories.find(category => category[0] === slug)?.[1] || 'All pieces';
 const collections = new Map(curatedCollections);
@@ -56,22 +58,21 @@ const featuredCollections = curatedCollections;
 const categoryCollections = [];
 const newArrivalsPath = '/collections/new-in?sort=newest';
 const pageSize = 24;
-const priceCap = Math.ceil(Math.max(...products.flatMap(p => [p.price, ...(p.variants || []).map(v => v.price)])) / 100) * 100;
+let priceCap = Math.ceil(Math.max(...products.flatMap(p => [p.price, ...(p.variants || []).map(v => v.price)])) / 100) * 100;
 const categoryCovers = {
   earrings: image('cover-earrings.webp'),
   necklaces: image('cover-necklaces.webp'),
   rings: image('cover-rings.webp'),
   bracelets: lookup.get('zigzag-bangles-in-pair-large-size')?.images?.[1] || image('zirconia-clover-bangle.webp'),
   handchains: image('minimal-stone-handchain.webp'),
-  anklets: 'https://m.media-amazon.com/images/X/bxt1/M/Gbxt1R8Z8PqHi6P.jpg'
+  anklets: 'https://bdqukhukqhmmpxzqsaez.supabase.co/storage/v1/object/public/product-images/943b170c39f99cd4.webp'
 };
 
 function categoryArt(slug) {
   return categoryCovers[slug] || products.find(product => product.category === slug)?.image;
 }
 
-const newPieces = catalogImported ? products : products.filter(product => product.newest);
-const homeFeatured = [
+const homeFeaturedSpecs = [
   ['victoria-stone-bangle-openable', 'home-victoria-stone-bangle.webp'],
   ['bold-bamboo-bangle', 'home-bold-bamboo-bangle.webp'],
   ['zirconia-clover-bangle', 'home-zirconia-clover-bangle.webp'],
@@ -80,10 +81,96 @@ const homeFeatured = [
   ['solitaire-square-necklace', 'home-solitaire-square-necklace.webp'],
   ['gold-clover-necklace', 'home-gold-clover-necklace.webp'],
   ['eterna-tennis-bangle', 'home-eterna-tennis-bangle.webp']
-].flatMap(([slug, photo]) => {
-  const product = lookup.get(slug);
-  return product ? [{ ...product, image: image(photo) }] : [];
-});
+];
+let newPieces = catalogImported ? products : products.filter(product => product.newest);
+let homeFeatured = [];
+function rebuildDerivedCatalog() {
+  lookup.clear();
+  for (const product of products) lookup.set(product.slug, product);
+  priceCap = Math.ceil(Math.max(100, ...products.flatMap(p => [p.price, ...(p.variants || []).map(v => v.price)])) / 100) * 100;
+  newPieces = catalogImported ? products : products.filter(product => product.newest);
+  homeFeatured = homeFeaturedSpecs.flatMap(([slug, photo]) => {
+    const product = lookup.get(slug);
+    return product ? [{ ...product, image: image(photo) }] : [];
+  });
+}
+rebuildDerivedCatalog();
+
+let runtimePromise;
+function getRuntime() {
+  if (inFile) return Promise.resolve({});
+  if (!runtimePromise) {
+    runtimePromise = fetch('/runtime.json').then(res => res.ok ? res.json() : {}).catch(() => ({}));
+  }
+  return runtimePromise;
+}
+
+let liveReviews = null;
+async function supabaseRest(path, options = {}) {
+  const { checkoutOrigin: url, supabaseKey: key } = await getRuntime();
+  if (!url || !key) return null;
+  const response = await fetch(url + '/rest/v1/' + path, {
+    ...options,
+    headers: {
+      apikey: key,
+      'Content-Type': 'application/json',
+      ...(options.headers || {})
+    }
+  });
+  if (!response.ok) throw new Error('Supabase request failed.');
+  if (response.status === 204) return null;
+  return response.json().catch(() => null);
+}
+
+async function hydrateFromSupabase() {
+  try {
+    const [rows, reviews] = await Promise.all([
+      supabaseRest('products?select=*&in_stock=eq.true&category=neq.jewellery-sets&order=sort_order.asc&limit=1000'),
+      supabaseRest('product_reviews?select=name,rating,comment,created_at&order=created_at.desc&limit=50')
+    ]);
+    if (Array.isArray(rows) && rows.length > 0) {
+      products = rows.map(row => ({
+        slug: row.slug,
+        sku: row.sku,
+        name: row.name,
+        category: row.category,
+        sourceCategory: row.source_category || '',
+        description: row.description || '',
+        finish: row.finish || null,
+        price: Number(row.price),
+        mrp: Number(row.mrp ?? row.price),
+        inStock: Boolean(row.in_stock),
+        image: row.image,
+        images: Array.isArray(row.images) && row.images.length ? row.images : [row.image],
+        details: Array.isArray(row.details) ? row.details : [],
+        sizeGuide: row.size_guide || '',
+        variants: Array.isArray(row.variants) ? row.variants : [],
+        rating: Number(row.rating || 0),
+        reviewCount: Number(row.review_count || 0),
+        sourceUrl: row.source_url || ''
+      }));
+      for (const key of Object.keys(collectionMembership)) collectionMembership[key] = new Set();
+      for (const row of rows) {
+        for (const col of (row.collections || [])) {
+          if (!collectionMembership[col]) collectionMembership[col] = new Set();
+          collectionMembership[col].add(row.sku);
+        }
+      }
+      bestSellers = products.filter(p => collectionMembership.bestsellers?.has(p.sku)).map(p => p.slug);
+      rebuildDerivedCatalog();
+      if (!document.querySelector('dialog[open]') && currentRoute().pathname !== '/checkout') {
+        render({ keepScroll: true });
+      }
+    }
+    if (Array.isArray(reviews)) {
+      liveReviews = reviews.map(r => ({ name: r.name, rating: r.rating, message: r.comment, verified: true }));
+      const list = document.querySelector('#home-review-list');
+      if (list) list.innerHTML = reviewList();
+    }
+  } catch {
+    // Keep bundled fallback catalog when offline or unconfigured.
+  }
+}
 
 function load(key, fallback) {
   try {
@@ -336,13 +423,13 @@ function eventsSection() {
 
 function reviewList() {
   const stored = load('reviews', []);
-  const reviews = Array.isArray(stored) ? stored : [];
+  const reviews = Array.isArray(liveReviews) ? liveReviews : (Array.isArray(stored) ? stored : []);
   if (!reviews.length) {
     return '<div class="reviews-empty"><p>No reviews yet.</p><button type="button" class="button button-white" data-action="review">Write the first review</button></div>';
   }
   return `<div class="review-grid">${reviews.map(review => `<article>
     <p class="review-stars" aria-label="${Number(review.rating)} out of 5 stars">${'★'.repeat(Math.min(5, Math.max(0, Number(review.rating))))}</p>
-    <p>${escapeHtml(review.message)}</p><p class="eyebrow">${escapeHtml(review.name)} · Local preview</p>
+    <p>${escapeHtml(review.message)}</p><p class="eyebrow">${escapeHtml(review.name)}${review.verified ? '' : ' · Saved on device'}</p>
   </article>`).join('')}</div>`;
 }
 
@@ -1128,7 +1215,7 @@ document.addEventListener('reset', event => {
   main.querySelector('.filters input[type="search"]').focus({ preventScroll: true });
 });
 
-document.addEventListener('submit', event => {
+document.addEventListener('submit', async event => {
   const form = event.target;
   const type = form.dataset.form;
   if (!type) return;
@@ -1139,16 +1226,54 @@ document.addEventListener('submit', event => {
   if (type === 'checkout') { void startCheckout(form, values); return; }
   const key = { contact: 'messages', newsletter: 'newsletter', review: 'reviews' }[type];
   if (!key) return;
-  const existing = load(key, []);
-  const records = Array.isArray(existing) ? existing : [];
-  if (!save(key, [...records, values])) { notify('This browser could not save your entry.'); return; }
+  const button = form.querySelector('button[type="submit"]');
+  if (button) button.disabled = true;
+  let savedRemotely = false;
+  try {
+    if (type === 'newsletter') {
+      await supabaseRest('newsletter_subscribers?on_conflict=email', {
+        method: 'POST',
+        headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' },
+        body: JSON.stringify({ email: (values.email || '').trim().toLowerCase() })
+      });
+      savedRemotely = true;
+    } else if (type === 'contact') {
+      await supabaseRest('contact_messages', {
+        method: 'POST',
+        headers: { Prefer: 'return=minimal' },
+        body: JSON.stringify({ name: (values.name || '').trim(), email: (values.email || '').trim(), message: (values.message || '').trim() })
+      });
+      savedRemotely = true;
+    } else if (type === 'review') {
+      const entry = { name: (values.name || '').trim(), rating: Number(values.rating) || 5, comment: (values.message || '').trim() };
+      await supabaseRest('product_reviews', {
+        method: 'POST',
+        headers: { Prefer: 'return=minimal' },
+        body: JSON.stringify(entry)
+      });
+      liveReviews = [{ name: entry.name, rating: entry.rating, message: entry.comment, verified: true }, ...(liveReviews || [])];
+      savedRemotely = true;
+    }
+  } catch {
+    const existing = load(key, []);
+    const records = Array.isArray(existing) ? existing : [];
+    if (!save(key, [...records, values])) {
+      if (button) button.disabled = false;
+      notify('Could not save your entry. Please try again.');
+      return;
+    }
+  } finally {
+    if (button) button.disabled = false;
+  }
   form.reset();
   if (type === 'review') {
     reviewDialog.close();
     const list = document.querySelector('#home-review-list');
     if (list) list.innerHTML = reviewList();
   }
-  notify({ newsletter: 'Email saved in this preview.', contact: 'Message saved in this preview.', review: 'Review saved in this preview.' }[type]);
+  notify(savedRemotely
+    ? { newsletter: "Thank you—you're on the list.", contact: 'Message sent. We will reply within 24–48 hours.', review: 'Thank you for your review.' }[type]
+    : { newsletter: 'Email saved locally.', contact: 'Message saved locally.', review: 'Review saved locally.' }[type]);
 });
 
 document.querySelectorAll('dialog').forEach(dialog => {
@@ -1178,3 +1303,4 @@ if (inFile) {
   }).observe(document.body, { childList: true, subtree: true });
 }
 render({ keepScroll: true });
+void hydrateFromSupabase();
