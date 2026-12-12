@@ -39,13 +39,13 @@ createServer(async (request, response) => {
 
   try {
     const info = await stat(file);
-    if (!info.isFile()) file = resolve(root, 'index.html');
+    if (!info.isFile()) file = resolve(root, pathname === '/admin' || pathname.startsWith('/admin/') ? 'admin.html' : 'index.html');
   } catch {
     if (extname(pathname)) {
       response.writeHead(404).end();
       return;
     }
-    file = resolve(root, 'index.html');
+    file = resolve(root, pathname === '/admin' || pathname.startsWith('/admin/') ? 'admin.html' : 'index.html');
   }
 
   response.writeHead(200, {

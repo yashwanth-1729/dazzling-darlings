@@ -7,9 +7,12 @@
     { "path": "/api/keepalive", "schedule": "17 3 * * *" }
   ],
   "headers": [
-    { "source": "/(checkout|cart|wishlist|account)", "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }] }
+    { "source": "/(checkout|cart|wishlist|account|admin)", "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }] },
+    { "source": "/admin/:path*", "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }] }
   ],
   "rewrites": [
+    { "source": "/admin", "destination": "/admin.html" },
+    { "source": "/admin/:path*", "destination": "/admin.html" },
     { "source": "/collections/:path*", "destination": "/index.html" },
     { "source": "/products/:path*", "destination": "/index.html" },
     { "source": "/pages/:path*", "destination": "/index.html" },
