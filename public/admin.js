@@ -415,13 +415,16 @@ function renderIndiaMap(paidOrders) {
 
   // Reference cities so the map looks rich and readable even on day 1
   const refCities = [
-    ['Delhi', 28.61, 77.21], ['Mumbai', 19.08, 72.88], ['Bengaluru', 12.97, 77.59],
-    ['Hyderabad', 17.39, 78.49], ['Kolkata', 22.57, 88.36], ['Chennai', 13.08, 80.27],
-    ['Jaipur', 26.91, 75.79], ['Guwahati', 26.14, 91.74]
-  ].map(([name, lat, lon]) => {
+    ['Delhi', 28.61, 77.21, 'end'], ['Mumbai', 19.08, 72.88, 'end'], ['Bengaluru', 12.97, 77.59, 'end'],
+    ['Hyderabad', 17.39, 78.49, 'start'], ['Kolkata', 22.57, 88.36, 'start'], ['Chennai', 13.08, 80.27, 'start'],
+    ['Jaipur', 26.91, 75.79, 'end'], ['Guwahati', 26.14, 91.74, 'start']
+  ].map(([name, lat, lon, anchor]) => {
     const [x, y] = projectIndia(lat, lon);
-    return `<g opacity="0.55"><circle cx="${x}" cy="${y}" r="2.5" fill="#746b67" /><text x="${x + 6}" y="${y + 3}" font-size="9.5" fill="#746b67">${name}</text></g>`;
+    const dx = anchor === 'end' ? -6 : 6;
+    return `<g opacity="0.58"><circle cx="${x}" cy="${y}" r="2.5" fill="#746b67" /><text x="${x + dx}" y="${y + 3}" text-anchor="${anchor}" font-size="9.5" fill="#746b67">${name}</text></g>`;
   }).join('');
+
+  const originHasHotspot = locations.some(l => Math.hypot(l.point[0] - origin[0], l.point[1] - origin[1]) < 12);
 
   const arcs = locations.map(loc => {
     const [x1, y1] = origin;
@@ -437,11 +440,13 @@ function renderIndiaMap(paidOrders) {
     const [x, y] = loc.point;
     const scale = 0.7 + (loc.revenue / maxRev) * 0.9;
     const r = Math.round((6 + scale * 4) * 10) / 10;
+    const isHub = Math.hypot(x - origin[0], y - origin[1]) < 12;
+    const labelText = isHub ? `${loc.city} Hub (${loc.orders})` : `${loc.city} (${loc.orders})`;
     return `<g class="map-hotspot" data-loc-idx="${idx}">
       <circle class="map-pulse-outer" cx="${x}" cy="${y}" r="${r * 1.45}" />
       <circle class="map-pulse" cx="${x}" cy="${y}" r="${r * 1.15}" />
       <circle class="map-dot" cx="${x}" cy="${y}" r="${r}" />
-      <text class="map-label" x="${x + r + 5}" y="${y + 4}">${esc(loc.city)} (${loc.orders})</text>
+      <text class="map-label" x="${x + r + 6}" y="${y + 4}">${esc(labelText)}</text>
     </g>`;
   }).join('');
 
@@ -466,10 +471,10 @@ function renderIndiaMap(paidOrders) {
         <path class="map-land" d="${INDIA_PATH}" />
         ${refCities}
         ${arcs}
-        <g>
+        ${originHasHotspot ? '' : `<g>
           <circle class="map-origin-dot" cx="${origin[0]}" cy="${origin[1]}" r="5.5" />
           <text class="map-label" x="${origin[0] + 9}" y="${origin[1] - 7}">Dehradun Hub</text>
-        </g>
+        </g>`}
         ${hotspots}
       </svg>
     </div>
