@@ -299,6 +299,8 @@ h3 { line-height: 1.08; }
 .checkout-newsletter { margin: 40px 0; max-width: 410px; }
 .info-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: start; gap: clamp(26px, 7vw, 112px); margin-top: 38px; }
 .study img { width: 100%; aspect-ratio: 5 / 4; object-fit: cover; }
+.info-page-about .study img { aspect-ratio: 4 / 5; object-position: center 22%; }
+.info-page-about .prose p { font-weight: 700; }
 .study figcaption { margin-top: 12px; color: var(--muted); }
 .prose { color: var(--ink); line-height: 1.7; }
 .prose > p + p { margin-top: 16px; }

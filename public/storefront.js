@@ -912,8 +912,8 @@ function infoPage(page, slug) {
   const form = `<form data-form="contact" class="field-form"><label>Name<input name="name" autocomplete="name" required maxlength="120"></label>
     <label>Email<input name="email" type="email" autocomplete="email" required maxlength="254"></label>
     <label>Message<textarea name="message" required maxlength="3000" rows="5"></textarea></label><button type="submit" class="button button-black">Send message</button></form>`;
-  return `<article class="wrap info-page"><p class="eyebrow">${page.label}</p><h1>${page.title}</h1><div class="info-grid">
-    <figure class="study"><img src="${image(page.image)}" alt=""><figcaption class="eyebrow">Editorial image · illustrative</figcaption></figure>
+  return `<article class="wrap info-page info-page-${slug}"><p class="eyebrow">${page.label}</p><h1>${page.title}</h1><div class="info-grid">
+    <figure class="study"><img src="${image(page.image)}" alt="${escapeHtml(page.imageAlt || '')}"><figcaption class="eyebrow">${page.caption || 'Editorial image · illustrative'}</figcaption></figure>
     <div class="prose">${(page.paragraphs || []).map(paragraph => `<p>${paragraph}</p>`).join('')}
     ${page.definitions ? '<dl>' + page.definitions.map(item => {
       const [label, value] = Array.isArray(item) ? item : [item, 'Awaiting confirmation'];
