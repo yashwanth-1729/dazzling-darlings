@@ -271,7 +271,15 @@ function renderShell() {
     ['Shop', [['New Arrivals', newArrivalsPath], ['All pieces', '/collections/all'], ...categories.map(([slug, name]) => [name, '/collections/' + slug]), ['Gifting', '/pages/gifting']]],
     ['Shop by Collection', featuredCollections.map(([slug, name]) => [name, '/collections/' + slug])],
     ['Atelier', [['About Us', '/pages/about'], ['Blog', '/journal'], ['Care', '/pages/care']]],
-    ['Help', [['FAQ', '/pages/faq'], ['Shipping', '/pages/shipping'], ['Contact', '/pages/contact'], ['Privacy', '/pages/privacy'], ['Terms', '/pages/terms'], ['Account', '/account']]]
+    ['Help', [
+      ['FAQ', '/pages/faq'],
+      ['Shipping & Delivery', '/pages/shipping'],
+      ['Cancellation & Refunds', '/pages/refunds'],
+      ['Privacy Policy', '/pages/privacy'],
+      ['Terms & Conditions', '/pages/terms'],
+      ['Contact', '/pages/contact'],
+      ['Account', '/account']
+    ]]
   ];
   footer.innerHTML = `<div class="wrap footer-grid">
     ${footerColumns.map(([title, links]) => `<div><p class="eyebrow">${title}</p><ul>
@@ -840,7 +848,67 @@ async function startCheckout(form, delivery) {
   }
 }
 
+function policyPage(page, slug) {
+  const policyNav = [
+    ['privacy', 'Privacy Policy'],
+    ['terms', 'Terms & Conditions'],
+    ['shipping', 'Shipping & Delivery'],
+    ['refunds', 'Cancellation & Refunds']
+  ];
+  const renderBlock = block => {
+    if (typeof block === 'string') return `<p>${block}</p>`;
+    let out = '';
+    if (block.subheading) out += `<h3 class="policy-subhead">${block.subheading}</h3>`;
+    if (block.text) out += `<p>${block.text}</p>`;
+    if (block.list) out += `<ul class="policy-list">${block.list.map(item => `<li>${item}</li>`).join('')}</ul>`;
+    if (block.ordered) out += `<ol class="policy-list policy-list-ordered">${block.ordered.map(item => `<li>${item}</li>`).join('')}</ol>`;
+    return out;
+  };
+  const contactCard = note => `<div class="policy-contact-card">
+    <dl>
+      <div><dt>Business</dt><dd>Dazzling Darlingss</dd></div>
+      <div><dt>Website</dt><dd><a href="https://dazzlingdarlingss.com" class="policy-inline-link">https://dazzlingdarlingss.com</a></dd></div>
+      <div><dt>Email</dt><dd><a href="mailto:dazzlingdarlingss.customercare@gmail.com" class="policy-inline-link">dazzlingdarlingss.customercare@gmail.com</a></dd></div>
+      <div><dt>Location</dt><dd>Dehradun, Uttarakhand, India</dd></div>
+      <div><dt>Support Form</dt><dd><a href="/pages/contact" class="policy-inline-link">Write to Customer Care →</a></dd></div>
+    </dl>
+    ${note ? `<p class="policy-contact-note">${note}</p>` : ''}
+  </div>`;
+  return `<article class="wrap policy-page">
+    <header class="policy-header">
+      <p class="eyebrow">${page.label}</p>
+      <h1>${page.title}</h1>
+      <div class="policy-meta">
+        <span><strong>Dazzling Darlingss</strong></span>
+        <span>Website: <a href="https://dazzlingdarlingss.com" class="policy-inline-link">dazzlingdarlingss.com</a></span>
+        <span>Effective Date: ${page.effectiveDate || '12 December 2026'}</span>
+      </div>
+      <nav class="policy-switcher" aria-label="Store policies">
+        ${policyNav.map(([key, label]) => `<a class="policy-pill ${key === slug ? 'is-active' : ''}" href="/pages/${key}">${label}</a>`).join('')}
+      </nav>
+    </header>
+    <div class="policy-layout">
+      <aside class="policy-rail" aria-label="On this page">
+        <p class="eyebrow">Contents</p>
+        <ol class="policy-toc">
+          ${page.sections.map((section, idx) => `<li><a href="#policy-sec-${idx + 1}">${section.heading}</a></li>`).join('')}
+        </ol>
+      </aside>
+      <div class="policy-body">
+        ${page.definitions ? `<dl class="policy-summary-grid">${page.definitions.map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl>` : ''}
+        ${page.sections.map((section, idx) => `<section class="policy-section" id="policy-sec-${idx + 1}">
+          <h2>${section.heading}</h2>
+          ${(section.blocks || []).map(renderBlock).join('')}
+          ${section.contactNote ? contactCard(section.contactNote) : ''}
+        </section>`).join('')}
+        ${page.signoff ? `<p class="policy-signoff">${page.signoff}</p>` : ''}
+      </div>
+    </div>
+  </article>`;
+}
+
 function infoPage(page, slug) {
+  if (Array.isArray(page.sections)) return policyPage(page, slug);
   const form = `<form data-form="contact" class="field-form"><label>Name<input name="name" autocomplete="name" required maxlength="120"></label>
     <label>Email<input name="email" type="email" autocomplete="email" required maxlength="254"></label>
     <label>Message<textarea name="message" required maxlength="3000" rows="5"></textarea></label><button type="submit" class="button button-black">Send message</button></form>`;
@@ -887,8 +955,20 @@ function render({ keepScroll = false } = {}) {
   state.photo = 0;
   state.filter = null;
   const route = currentRoute();
+  const policyAliases = {
+    '/privacy-policy': '/pages/privacy',
+    '/terms-and-conditions': '/pages/terms',
+    '/terms': '/pages/terms',
+    '/shipping-policy': '/pages/shipping',
+    '/shipping-and-delivery': '/pages/shipping',
+    '/cancellation-and-refund-policy': '/pages/refunds',
+    '/refund-policy': '/pages/refunds'
+  };
   if (route.pathname === '/collections/hot-right-now') {
     route.pathname = '/collections/trending-right-now';
+    writeRoute(route, true);
+  } else if (Object.hasOwn(policyAliases, route.pathname)) {
+    route.pathname = policyAliases[route.pathname];
     writeRoute(route, true);
   }
   renderShell();
