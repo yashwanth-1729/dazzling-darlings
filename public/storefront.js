@@ -441,9 +441,20 @@ function reviewList() {
   </article>`).join('')}</div>`;
 }
 
+function getManualNewArrivalsSet() {
+  const set = collectionMembership['new-arrivals'];
+  return set && set.size > 0 ? set : null;
+}
+
 function home() {
-  const shownArrivals = new Set(homeFeatured.map(product => product.slug));
-  const arrivals = [...homeFeatured, ...newPieces.filter(product => !shownArrivals.has(product.slug))].slice(0, 10);
+  const manualArrivalsSet = getManualNewArrivalsSet();
+  let arrivals;
+  if (manualArrivalsSet) {
+    arrivals = products.filter(product => manualArrivalsSet.has(product.sku)).slice(0, 10);
+  } else {
+    const shownArrivals = new Set(homeFeatured.map(product => product.slug));
+    arrivals = [...homeFeatured, ...newPieces.filter(product => !shownArrivals.has(product.slug))].slice(0, 10);
+  }
   return `${campaign()}
     <section class="wrap section new-arrivals" aria-label="New Arrivals">
       ${heading('New Arrivals', 'Recently added to the edit')}
@@ -514,8 +525,10 @@ function readPrice(value, fallback) {
 function results() {
   const { slug, query, type, finish, min, max, sort } = state.filter;
   const terms = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
+  const manualArrivalsSet = getManualNewArrivalsSet();
   const all = products.filter(product => {
-    const belongs = slug === 'all' || (slug === 'new-in' && (catalogImported || product.newest)) ||
+    const belongs = slug === 'all' ||
+      (slug === 'new-in' && (manualArrivalsSet ? manualArrivalsSet.has(product.sku) : (catalogImported || product.newest))) ||
       (slug === 'bestsellers' && bestSellers.includes(product.slug)) ||
       collectionMembership[slug]?.has(product.sku) || product.category === slug;
     const text = [product.name, product.description, product.finish, product.sourceCategory, product.category].join(' ').toLowerCase();
@@ -966,6 +979,9 @@ function render({ keepScroll = false } = {}) {
   };
   if (route.pathname === '/collections/hot-right-now') {
     route.pathname = '/collections/trending-right-now';
+    writeRoute(route, true);
+  } else if (route.pathname === '/collections/new-arrivals') {
+    route.pathname = '/collections/new-in';
     writeRoute(route, true);
   } else if (Object.hasOwn(policyAliases, route.pathname)) {
     route.pathname = policyAliases[route.pathname];

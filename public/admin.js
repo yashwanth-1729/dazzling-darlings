@@ -11,6 +11,7 @@ const CATEGORIES = [
 ];
 
 const COLLECTIONS = [
+  ['new-arrivals', 'New Arrivals'],
   ['minimal-wear', 'Minimal Wear'],
   ['workplace-wear', 'Workplace Wear'],
   ['trending-right-now', 'Trending Right Now'],
