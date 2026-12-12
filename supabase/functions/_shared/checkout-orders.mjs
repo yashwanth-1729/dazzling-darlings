@@ -39,6 +39,17 @@ export function ordersDatabase() {
   }
 
   return {
+    async ping() {
+      const endpoint = new URL(resource);
+      endpoint.search = new URLSearchParams({ select: 'id', limit: '1' });
+      const result = await fetch(endpoint, {
+        method: 'GET',
+        headers: { apikey: key },
+        signal: AbortSignal.timeout(8_000)
+      });
+      if (!result.ok) throw new Error('Order database ping failed.');
+      return true;
+    },
     findAttempt,
     findPaymentOrder,
     findFulfillable(id) {

@@ -1,6 +1,9 @@
 import { checkout } from '../_shared/razorpay.mjs';
 
 Deno.serve(async request => {
+  if (request.method === 'GET' && new URL(request.url).searchParams.get('ping') === '1') {
+    return checkout(request);
+  }
   const origin = request.headers.get('origin');
   const allowed = (Deno.env.get('CHECKOUT_ORIGINS') ?? '').split(',').map(value => value.trim());
   if (!origin || !allowed.includes(origin)) {

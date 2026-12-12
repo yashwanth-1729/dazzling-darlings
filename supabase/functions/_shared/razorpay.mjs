@@ -192,8 +192,19 @@ async function reconcile(config, order, paymentId) {
 export async function checkout(request) {
   const config = merchant();
   if (request.method === 'GET') {
+    const url = new URL(request.url);
+    if (url.searchParams.get('ping') === '1') {
+      const db = ordersDatabase();
+      if (!db) return respond(503, { ok: false, db: 'unconfigured' });
+      try {
+        await db.ping();
+        return respond(200, { ok: true, db: 'connected' });
+      } catch {
+        return respond(502, { ok: false, db: 'unreachable' });
+      }
+    }
     if (!config) return respond(200, { mode: 'disabled' });
-    const pin = new URL(request.url).searchParams.get('pin');
+    const pin = url.searchParams.get('pin');
     const quoteResult = validIndiaPin(pin) ? shippingForPin(pin, config.shippingPaise) : null;
     return respond(200, {
       mode: config.mode,
