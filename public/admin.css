@@ -1359,7 +1359,7 @@ tbody tr:hover td { background: #fbf9f6; }
   background: var(--cream);
   border: 1px solid var(--hair);
 }
-.editor-intro-banner strong {
+.editor-intro-banner > div > strong {
   display: block;
   font: 600 22px/1.15 var(--serif);
   color: var(--ink);
@@ -1599,8 +1599,9 @@ tbody tr:hover td { background: #fbf9f6; }
 }
 @media (max-width: 768px) {
   .editor-intro-banner { padding: 16px; }
-  .editor-banner-actions { width: 100%; }
-  .editor-banner-actions .btn { flex: 1; min-height: 42px; }
+  .editor-banner-actions { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .editor-banner-actions .btn { width: 100%; min-height: 42px; }
+  .editor-banner-actions .btn-primary { grid-column: 1 / -1; min-height: 46px; }
   .hero-mini-preview { min-height: 220px; }
   .hero-mini-title { font-size: 20px; }
   .blog-editor-row {
