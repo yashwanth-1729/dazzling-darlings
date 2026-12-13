@@ -301,6 +301,7 @@ h3 { line-height: 1.08; }
 .study img { width: 100%; aspect-ratio: 5 / 4; object-fit: cover; }
 .info-page-about .study img { aspect-ratio: 4 / 5; object-position: center 22%; }
 .info-page-about .prose p { font-weight: 700; }
+.info-page-about.about-regular .prose p { font-weight: 400; }
 .study figcaption { margin-top: 12px; color: var(--muted); }
 .prose { color: var(--ink); line-height: 1.7; }
 .prose > p + p { margin-top: 16px; }

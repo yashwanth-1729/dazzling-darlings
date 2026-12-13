@@ -29,7 +29,7 @@ const price = value => '₹' + new Intl.NumberFormat('en-IN').format(value);
 const pathFor = slug => '/products/' + slug;
 const embedded = document.querySelector('#embedded-assets');
 const assetData = embedded ? JSON.parse(embedded.textContent) : {};
-const image = name => assetData[name] || '/assets/' + name;
+const image = name => (!name ? '' : /^(https?:)?\//.test(name) ? name : (assetData[name] || '/assets/' + name));
 let products = [...initialProducts];
 let bestSellers = [...initialBestSellers];
 for (const product of products) {
@@ -122,12 +122,140 @@ async function supabaseRest(path, options = {}) {
   return response.json().catch(() => null);
 }
 
+let liveSiteContent = {};
+let liveArticles = articles.map(a => ({ ...a, paragraphs: [...a.paragraphs] }));
+let liveFaqs = faqs.map(([q, a]) => [q, [...a]]);
+let blogMeta = { eyebrow: 'The blog', title: 'Notes on wearing it well' };
+const defaultHomeCopy = {
+  campaignLabel: 'Dazzling Darlings · Campaign 01',
+  campaignDisclaimer: 'AI campaign imagery · not catalogue photography',
+  defaultDescription: 'Statement cuffs, sculpted bangles and earrings with presence, chosen for women who wear their jewellery first and the outfit second.',
+  defaultCtaText: 'Shop the edit',
+  defaultCtaHref: '/collections/all',
+  tickerText: 'Waterproof and Anti-Tarnish Gold Plated Jewellery',
+  sections: {
+    newArrivalsTitle: 'New Arrivals',
+    newArrivalsEyebrow: 'Recently added to the edit',
+    categoryTitle: 'SHOP BY CATEGORY',
+    categoryEyebrow: 'Explore by style',
+    collectionsTitle: 'Collections',
+    collectionsEyebrow: 'Explore the edits',
+    bestSellersTitle: 'Best Sellers',
+    bestSellersEyebrow: 'Chosen for the edit',
+    reviewsTitle: 'REVIEWS',
+    reviewsEyebrow: 'A little word from our community',
+    faqTitle: 'FAQS',
+    faqEyebrow: 'Good to know',
+    eventsTitle: 'Dazzling IRL',
+    eventsEyebrow: 'Find us in person',
+    newsletterEyebrow: 'First to know',
+    newsletterTitle: 'Hear when the atelier opens.'
+  },
+  atelier: {
+    eyebrow: 'The atelier',
+    image: 'atelier-portrait.webp',
+    quote: 'We think fine taste should not require a fine-jewellery budget. So we edit hard, keep the line small, and design every piece to be worn',
+    quoteAccent: 'more than once.',
+    ctaText: 'Read our story'
+  },
+  events: [
+    { image: 'event-diwali-2025.webp', alt: 'Boutique stall display with a branded cloth and handwritten notes', date: '14th–18th October 2025', title: 'Diwali Carnival', venue: 'Max Hospital Dehradun' },
+    { image: 'event-diwali-2026.webp', alt: 'Jewellery stall at the Diwali Carnival at Max Hospital, Dehradun', date: '2–6 November 2026', title: 'Diwali Carnival', venue: 'Max Hospital, Dehradun' },
+    { image: 'event-halloween.webp', alt: 'Jewellery stall at Halloween Fest in Dehradun', date: '31 October 2026', title: 'Halloween Fest', venue: 'Punnya The Experiential School, Dehradun' }
+  ]
+};
+let homeCopy = structuredClone(defaultHomeCopy);
+
+function applySiteContent(rows) {
+  if (!Array.isArray(rows) || !rows.length) return false;
+  const map = {};
+  for (const row of rows) {
+    if (row?.key && row?.data && typeof row.data === 'object') map[row.key] = row.data;
+  }
+  liveSiteContent = map;
+  if (map.home) {
+    const h = map.home;
+    homeCopy = {
+      ...defaultHomeCopy,
+      ...h,
+      sections: { ...defaultHomeCopy.sections, ...(h.sections || {}) },
+      atelier: { ...defaultHomeCopy.atelier, ...(h.atelier || {}) },
+      events: Array.isArray(h.events) && h.events.length ? h.events : defaultHomeCopy.events
+    };
+    if (Array.isArray(h.slides) && h.slides.length) {
+      cuts = h.slides.filter(s => s && s.image).map((s, idx) => ({
+        name: s.name || `Slide ${idx + 1}`,
+        label: s.label || `Slide ${idx + 1}`,
+        line: s.line || '',
+        accent: s.accent || '',
+        description: s.description || '',
+        ctaText: s.ctaText || '',
+        ctaHref: s.ctaHref || '',
+        image: s.image,
+        width: 1080,
+        height: 1350,
+        alt: s.alt || s.label || s.name || 'Campaign slide'
+      }));
+    }
+  }
+  if (map.about) {
+    const a = map.about;
+    pages.about = {
+      ...pages.about,
+      label: a.label ?? pages.about.label,
+      title: a.title ?? pages.about.title,
+      image: a.image || pages.about.image,
+      caption: a.caption ?? pages.about.caption,
+      boldAll: a.boldAll !== undefined ? Boolean(a.boldAll) : true,
+      paragraphs: Array.isArray(a.paragraphs) && a.paragraphs.length ? a.paragraphs : pages.about.paragraphs
+    };
+  }
+  if (map.blog) {
+    const b = map.blog;
+    blogMeta = {
+      eyebrow: b.eyebrow || blogMeta.eyebrow,
+      title: b.title || blogMeta.title
+    };
+    if (Array.isArray(b.articles) && b.articles.length) {
+      liveArticles = b.articles.map(art => ({
+        slug: String(art.slug || '').trim() || 'note',
+        label: art.label || 'Journal',
+        title: art.title || 'Untitled Note',
+        image: art.image || 'editorial-bangles.webp',
+        intro: art.intro || '',
+        paragraphs: Array.isArray(art.paragraphs) ? art.paragraphs : [String(art.paragraphs || '')].filter(Boolean)
+      }));
+    }
+  }
+  if (map.faqs && Array.isArray(map.faqs.items) && map.faqs.items.length) {
+    liveFaqs = map.faqs.items
+      .filter(it => it && it.question)
+      .map(it => [
+        String(it.question),
+        Array.isArray(it.answer) ? it.answer : String(it.answer || '').split(/\n\s*\n/).map(s => s.trim()).filter(Boolean)
+      ]);
+  }
+  if (map.contact) {
+    const c = map.contact;
+    pages.contact = {
+      ...pages.contact,
+      label: c.label ?? pages.contact.label,
+      title: c.title ?? pages.contact.title,
+      paragraphs: Array.isArray(c.paragraphs) && c.paragraphs.length ? c.paragraphs : pages.contact.paragraphs
+    };
+  }
+  return true;
+}
+
 async function hydrateFromSupabase() {
   try {
-    const [rows, reviews] = await Promise.all([
+    const [rows, reviews, siteRows] = await Promise.all([
       supabaseRest('products?select=*&in_stock=eq.true&category=neq.jewellery-sets&order=sort_order.asc&limit=1000'),
-      supabaseRest('product_reviews?select=name,rating,comment,created_at&order=created_at.desc&limit=50')
+      supabaseRest('product_reviews?select=name,rating,comment,created_at&order=created_at.desc&limit=50'),
+      supabaseRest('site_content?select=key,data').catch(() => [])
     ]);
+    let shouldRender = false;
+    if (applySiteContent(siteRows)) shouldRender = true;
     if (Array.isArray(rows) && rows.length > 0) {
       products = rows.map(row => ({
         slug: row.slug,
@@ -158,9 +286,10 @@ async function hydrateFromSupabase() {
       }
       bestSellers = products.filter(p => collectionMembership.bestsellers?.has(p.sku)).map(p => p.slug);
       rebuildDerivedCatalog();
-      if (!document.querySelector('dialog[open]') && currentRoute().pathname !== '/checkout') {
-        render({ keepScroll: true });
-      }
+      shouldRender = true;
+    }
+    if (shouldRender && !document.querySelector('dialog[open]') && currentRoute().pathname !== '/checkout') {
+      render({ keepScroll: true });
     }
     if (Array.isArray(reviews)) {
       liveReviews = reviews.map(r => ({ name: r.name, rating: r.rating, message: r.comment, verified: true }));
@@ -208,7 +337,7 @@ let carouselTimer;
 let toastTimer;
 let lastTouch;
 const cutDuration = 6800;
-const cuts = [
+let cuts = [
   { name: 'Portrait', label: 'The Gold Edit', line: 'Made to be', accent: 'noticed.', image: 'campaign-portrait.webp', width: 1080, height: 1350, alt: 'Model in a red leather jacket wearing gold statement earrings' },
   { name: 'Ear', label: 'The ear', line: 'Styled to', accent: 'be you.', image: 'campaign-ear.webp', width: 900, height: 1200, alt: 'Close campaign crop of a statement earring' },
   { name: 'Wrist', label: 'The wrist', line: 'Worn bold,', accent: 'worn daily.', image: 'campaign-wrist.webp', width: 1000, height: 1000, alt: 'Close campaign crop of a cuff on the wrist' }
@@ -371,60 +500,59 @@ function categoryTiles() {
 function collectionTiles() {
   if (!featuredCollections.length) return '';
   return `<section class="wrap section" aria-label="Curated collections">
-    ${heading('Collections', 'Explore the edits')}
+    ${heading(escapeHtml(homeCopy.sections.collectionsTitle), escapeHtml(homeCopy.sections.collectionsEyebrow))}
     <div class="category-grid">${featuredCollections.map(([slug, title]) => collectionTile(slug, title)).join('')}</div>
   </section>`;
 }
 
 function faqList() {
-  return `<div class="faq-list">${faqs.map(([question, answer]) => `
+  return `<div class="faq-list">${liveFaqs.map(([question, answer]) => `
     <details><summary>${escapeHtml(question)}${icon('chevron')}</summary><div class="faq-answer">${answer.map(paragraph => `<p>${escapeHtml(paragraph)}</p>`).join('')}</div></details>`).join('')}</div>`;
 }
 
 function campaign() {
+  const firstCut = cuts[0] || {};
+  const campaignLabel = escapeHtml(homeCopy.campaignLabel || 'Dazzling Darlings · Campaign 01');
+  const disclaimer = homeCopy.campaignDisclaimer ? `<p class="eyebrow campaign-disclaimer">${escapeHtml(homeCopy.campaignDisclaimer)}</p>` : '';
   return `<section class="campaign" aria-label="Campaign" aria-roledescription="carousel">
     <div class="campaign-inner">
       <div class="campaign-stage">
-        ${cuts.map((cut, i) => `<figure class="campaign-cut cut-${i}" role="group" aria-roledescription="slide" aria-label="${i + 1} of 3: ${cut.name}" aria-hidden="true">
-          <img src="${image(cut.image)}" alt="${cut.alt}" width="${cut.width}" height="${cut.height}" ${i === 0 ? 'fetchpriority="high"' : 'loading="lazy"'}>
-          ${i === 0 ? '<p class="eyebrow image-eyebrow">Dazzling Darlings · Campaign 01</p>' + linkButton('Shop Earrings ' + icon('arrow'), '/collections/earrings', 'hero-earrings eyebrow') : ''}
+        ${cuts.map((cut, i) => `<figure class="campaign-cut cut-${i}" role="group" aria-roledescription="slide" aria-label="${i + 1} of ${cuts.length}: ${escapeHtml(cut.name)}" aria-hidden="true">
+          <img src="${escapeHtml(image(cut.image))}" alt="${escapeHtml(cut.alt || cut.name)}" width="${cut.width || 1080}" height="${cut.height || 1350}" ${i === 0 ? 'fetchpriority="high"' : 'loading="lazy"'}>
+          ${i === 0 ? `<p class="eyebrow image-eyebrow">${campaignLabel}</p>` + linkButton('Shop Earrings ' + icon('arrow'), '/collections/earrings', 'hero-earrings eyebrow') : ''}
         </figure>`).join('')}
         <div class="viewfinder" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
         <div class="campaign-arrows">
           ${iconButton('previous', 'Previous campaign cut', 'previous')}
           ${iconButton('next', 'Next campaign cut', 'next')}
         </div>
-        <p class="eyebrow campaign-disclaimer">AI campaign imagery · not catalogue photography</p>
+        ${disclaimer}
       </div>
       <div class="campaign-copy">
-        <div class="campaign-meta eyebrow"><span>Dazzling Darlings · Campaign 01</span><span data-cut-number></span></div>
+        <div class="campaign-meta eyebrow"><span>${campaignLabel}</span><span data-cut-number></span></div>
         <div class="campaign-body">
           <p class="campaign-tag" data-cut-tag></p>
-          <h1><span class="sr-only">Made to be noticed. Styled to be you.</span><span class="campaign-lines" aria-hidden="true"></span></h1>
-          <p class="campaign-description">Statement cuffs, sculpted bangles and earrings with presence, chosen for women who wear their jewellery first and the outfit second.</p>
-          ${linkButton('Shop the edit ' + icon('arrow'), '/collections/all', 'button button-white')}
+          <h1><span class="sr-only">${escapeHtml((firstCut.line || '') + ' ' + (firstCut.accent || ''))}</span><span class="campaign-lines" aria-hidden="true"></span></h1>
+          <p class="campaign-description" data-cut-desc>${escapeHtml(firstCut.description || homeCopy.defaultDescription)}</p>
+          <a class="button button-white" data-cut-cta href="${escapeHtml(firstCut.ctaHref || homeCopy.defaultCtaHref)}">${escapeHtml(firstCut.ctaText || homeCopy.defaultCtaText)} ${icon('arrow')}</a>
         </div>
         <div class="campaign-controls">
           <ol aria-label="Choose campaign cut">${cuts.map((cut, i) => `
-            <li><button type="button" class="eyebrow cut-button" data-action="cut" data-index="${i}" aria-label="Show cut ${i + 1}: ${cut.name}"><span class="cut-track"><i></i></span>0${i + 1} ${cut.name}</button></li>`).join('')}</ol>
+            <li><button type="button" class="eyebrow cut-button" data-action="cut" data-index="${i}" aria-label="Show cut ${i + 1}: ${escapeHtml(cut.name)}"><span class="cut-track"><i></i></span>0${i + 1} ${escapeHtml(cut.name)}</button></li>`).join('')}</ol>
           ${iconButton('motion', 'Pause campaign', 'pause')}
         </div>
       </div>
     </div>
   </section>
-  <div class="ticker"><div>${Array.from({ length: 4 }, (_, i) => `<span ${i ? 'aria-hidden="true"' : ''}>Waterproof and Anti-Tarnish Gold Plated Jewellery <b>/</b></span>`).join('')}</div></div>`;
+  <div class="ticker"><div>${Array.from({ length: 4 }, (_, i) => `<span ${i ? 'aria-hidden="true"' : ''}>${escapeHtml(homeCopy.tickerText)} <b>/</b></span>`).join('')}</div></div>`;
 }
 
 function eventsSection() {
-  const entries = [
-    ['event-diwali-2025.webp', 'Boutique stall display with a branded cloth and handwritten notes', '14th–18th October 2025', 'Diwali Carnival', 'Max Hospital Dehradun'],
-    ['event-diwali-2026.webp', 'Jewellery stall at the Diwali Carnival at Max Hospital, Dehradun', '2–6 November 2026', 'Diwali Carnival', 'Max Hospital, Dehradun'],
-    ['event-halloween.webp', 'Jewellery stall at Halloween Fest in Dehradun', '31 October 2026', 'Halloween Fest', 'Punnya The Experiential School, Dehradun']
-  ];
-  return `<section class="events-section" aria-label="Dazzling IRL"><div class="wrap">${heading('Dazzling IRL', 'Find us in person')}
-    <div class="event-grid">${entries.map(([src, alt, date, title, venue], index) => `
-      <figure class="event-card ${index === entries.length - 1 ? 'event-follow-up' : ''} reveal"><img src="${image(src)}" alt="${alt}" loading="lazy">
-        <figcaption><p class="eyebrow">${date}</p><h3>${title}</h3><p>${venue}</p></figcaption>
+  const entries = homeCopy.events || defaultHomeCopy.events;
+  return `<section class="events-section" aria-label="Dazzling IRL"><div class="wrap">${heading(escapeHtml(homeCopy.sections.eventsTitle), escapeHtml(homeCopy.sections.eventsEyebrow))}
+    <div class="event-grid">${entries.map((ev, index) => `
+      <figure class="event-card ${index === entries.length - 1 ? 'event-follow-up' : ''} reveal"><img src="${escapeHtml(image(ev.image))}" alt="${escapeHtml(ev.alt || ev.title)}" loading="lazy">
+        <figcaption><p class="eyebrow">${escapeHtml(ev.date || '')}</p><h3>${escapeHtml(ev.title || '')}</h3><p>${escapeHtml(ev.venue || '')}</p></figcaption>
       </figure>`).join('')}</div>
   </div></section>`;
 }
@@ -457,33 +585,33 @@ function home() {
   }
   return `${campaign()}
     <section class="wrap section new-arrivals" aria-label="New Arrivals">
-      ${heading('New Arrivals', 'Recently added to the edit')}
+      ${heading(escapeHtml(homeCopy.sections.newArrivalsTitle), escapeHtml(homeCopy.sections.newArrivalsEyebrow))}
       ${tileCarousel(arrivals.map(productCard), 'New Arrivals', 'new-arrivals-track', true)}
       <div class="section-end">${linkButton('View all new arrivals ' + icon('arrow'), newArrivalsPath, 'eyebrow text-link')}</div>
     </section>
     <section class="wrap home-category section" aria-label="Shop by category">
-      ${heading('SHOP BY CATEGORY', 'Explore by style')}${categoryTiles()}
+      ${heading(escapeHtml(homeCopy.sections.categoryTitle), escapeHtml(homeCopy.sections.categoryEyebrow))}${categoryTiles()}
     </section>
     ${collectionTiles()}
     <section class="wrap section best-sellers" aria-label="Best Sellers">
-      ${heading('Best Sellers', 'Chosen for the edit', linkButton('View all', '/collections/bestsellers', 'eyebrow text-link'))}
+      ${heading(escapeHtml(homeCopy.sections.bestSellersTitle), escapeHtml(homeCopy.sections.bestSellersEyebrow), linkButton('View all', '/collections/bestsellers', 'eyebrow text-link'))}
       ${tileCarousel(bestSellers.map(slug => lookup.get(slug)).filter(Boolean).map(productCard), 'Best Sellers', 'best-sellers-track')}
     </section>
     <section class="wrap atelier-section">
-      <a class="atelier-photo reveal" href="/pages/about"><img src="${image('atelier-portrait.webp')}" alt="Portrait of a woman wearing a gold pendant" loading="lazy" width="915" height="1200"><span class="eyebrow">The atelier</span></a>
-      <div class="atelier-copy reveal"><p class="eyebrow">The atelier</p>${icon('diamond')}
-      <p>We think fine taste should not require a fine-jewellery budget. So we edit hard, keep the line small, and design every piece to be worn <em>more than once.</em></p>
-      ${linkButton('Read our story', '/pages/about', 'eyebrow text-link')}</div>
+      <a class="atelier-photo reveal" href="/pages/about"><img src="${escapeHtml(image(homeCopy.atelier.image))}" alt="Portrait of a woman wearing a gold pendant" loading="lazy" width="915" height="1200"><span class="eyebrow">${escapeHtml(homeCopy.atelier.eyebrow)}</span></a>
+      <div class="atelier-copy reveal"><p class="eyebrow">${escapeHtml(homeCopy.atelier.eyebrow)}</p>${icon('diamond')}
+      <p>${escapeHtml(homeCopy.atelier.quote)}${homeCopy.atelier.quoteAccent ? ' <em>' + escapeHtml(homeCopy.atelier.quoteAccent) + '</em>' : ''}</p>
+      ${linkButton(escapeHtml(homeCopy.atelier.ctaText), '/pages/about', 'eyebrow text-link')}</div>
     </section>
     <section class="home-reviews" aria-label="Reviews"><div class="wrap">
-      ${heading('REVIEWS', 'A little word from our community', '<button type="button" class="button button-white" data-action="review">Write a review</button>')}
+      ${heading(escapeHtml(homeCopy.sections.reviewsTitle), escapeHtml(homeCopy.sections.reviewsEyebrow), '<button type="button" class="button button-white" data-action="review">Write a review</button>')}
       <div id="home-review-list">${reviewList()}</div>
     </div></section>
     <section class="wrap section home-faq" aria-label="FAQs">
-      ${heading('FAQS', 'Good to know', linkButton('All questions', '/pages/faq', 'eyebrow text-link'))}${faqList()}
+      ${heading(escapeHtml(homeCopy.sections.faqTitle), escapeHtml(homeCopy.sections.faqEyebrow), linkButton('All questions', '/pages/faq', 'eyebrow text-link'))}${faqList()}
     </section>
     ${eventsSection()}
-    <section class="wrap newsletter-section"><div class="reveal"><p class="eyebrow">First to know</p><p class="newsletter-title">Hear when the atelier opens.</p>${newsletterForm()}</div></section>`;
+    <section class="wrap newsletter-section"><div class="reveal"><p class="eyebrow">${escapeHtml(homeCopy.sections.newsletterEyebrow)}</p><p class="newsletter-title">${escapeHtml(homeCopy.sections.newsletterTitle)}</p>${newsletterForm()}</div></section>`;
 }
 
 const sortOptions = [
@@ -925,9 +1053,9 @@ function infoPage(page, slug) {
   const form = `<form data-form="contact" class="field-form"><label>Name<input name="name" autocomplete="name" required maxlength="120"></label>
     <label>Email<input name="email" type="email" autocomplete="email" required maxlength="254"></label>
     <label>Message<textarea name="message" required maxlength="3000" rows="5"></textarea></label><button type="submit" class="button button-black">Send message</button></form>`;
-  return `<article class="wrap info-page info-page-${slug}"><p class="eyebrow">${page.label}</p><h1>${page.title}</h1><div class="info-grid">
-    <figure class="study"><img src="${image(page.image)}" alt="${escapeHtml(page.imageAlt || '')}"><figcaption class="eyebrow">${page.caption || 'Editorial image · illustrative'}</figcaption></figure>
-    <div class="prose">${(page.paragraphs || []).map(paragraph => `<p>${paragraph}</p>`).join('')}
+  return `<article class="wrap info-page info-page-${slug}${slug === 'about' && page.boldAll === false ? ' about-regular' : ''}"><p class="eyebrow">${escapeHtml(page.label)}</p><h1>${escapeHtml(page.title)}</h1><div class="info-grid">
+    <figure class="study"><img src="${escapeHtml(image(page.image))}" alt="${escapeHtml(page.imageAlt || '')}"><figcaption class="eyebrow">${escapeHtml(page.caption || 'Editorial image · illustrative')}</figcaption></figure>
+    <div class="prose">${(page.paragraphs || []).map(paragraph => `<p>${escapeHtml(paragraph)}</p>`).join('')}
     ${page.definitions ? '<dl>' + page.definitions.map(item => {
       const [label, value] = Array.isArray(item) ? item : [item, 'Awaiting confirmation'];
       return `<div><dt>${label}</dt><dd>${value}</dd></div>`;
@@ -939,20 +1067,20 @@ function infoPage(page, slug) {
 }
 
 function journalPage() {
-  return `<section class="wrap journal-page"><p class="eyebrow">The blog</p><h1>Notes on wearing it well</h1>
-    <div class="journal-grid">${articles.map((article, i) => `<a class="journal-card ${i === 0 ? 'journal-lead' : ''}" href="/journal/${article.slug}">
-      <img src="${image(article.image)}" alt="" width="764" height="508">
-      <div><p class="eyebrow">${article.label}</p><h2>${article.title}</h2><p>${article.intro}</p>
+  return `<section class="wrap journal-page"><p class="eyebrow">${escapeHtml(blogMeta.eyebrow)}</p><h1>${escapeHtml(blogMeta.title)}</h1>
+    <div class="journal-grid">${liveArticles.map((article, i) => `<a class="journal-card ${i === 0 ? 'journal-lead' : ''}" href="/journal/${encodeURIComponent(article.slug)}">
+      <img src="${escapeHtml(image(article.image))}" alt="" width="764" height="508">
+      <div><p class="eyebrow">${escapeHtml(article.label)}</p><h2>${escapeHtml(article.title)}</h2><p>${escapeHtml(article.intro)}</p>
       ${i === 0 ? '<span class="eyebrow text-link">Read ' + icon('arrow') + '</span>' : ''}</div></a>`).join('')}</div></section>`;
 }
 
 function articlePage(article) {
-  const next = articles[(articles.indexOf(article) + 1) % articles.length];
-  return `<article class="wrap article-page"><p class="eyebrow"><a href="/journal">Blog</a> / ${article.label}</p>
-    <h1>${article.title}</h1><p class="page-intro">${article.intro}</p>
-    <div class="info-grid"><figure class="study"><img src="${image(article.image)}" alt=""><figcaption class="eyebrow">Editorial image · illustrative</figcaption></figure>
-    <div class="prose">${article.paragraphs.map(paragraph => `<p>${paragraph}</p>`).join('')}
-    <a class="next-article" href="/journal/${next.slug}"><span class="eyebrow">Next note</span><strong>${next.title}</strong></a></div></div></article>`;
+  const next = liveArticles[(liveArticles.indexOf(article) + 1) % liveArticles.length];
+  return `<article class="wrap article-page"><p class="eyebrow"><a href="/journal">Blog</a> / ${escapeHtml(article.label)}</p>
+    <h1>${escapeHtml(article.title)}</h1><p class="page-intro">${escapeHtml(article.intro)}</p>
+    <div class="info-grid"><figure class="study"><img src="${escapeHtml(image(article.image))}" alt=""><figcaption class="eyebrow">Editorial image · illustrative</figcaption></figure>
+    <div class="prose">${article.paragraphs.map(paragraph => `<p>${escapeHtml(paragraph)}</p>`).join('')}
+    ${next && next !== article ? `<a class="next-article" href="/journal/${encodeURIComponent(next.slug)}"><span class="eyebrow">Next note</span><strong>${escapeHtml(next.title)}</strong></a>` : ''}</div></div></article>`;
 }
 
 function notFound() {
@@ -1001,7 +1129,7 @@ function render({ keepScroll = false } = {}) {
   } else if (area === 'pages' && Object.hasOwn(pages, slug)) {
     markup = infoPage(pages[slug], slug);
   } else if (area === 'journal') {
-    const article = articles.find(item => item.slug === slug);
+    const article = liveArticles.find(item => item.slug === slug);
     markup = slug ? (article ? articlePage(article) : notFound()) : journalPage();
   } else if (area === 'cart') markup = cartPage();
   else if (area === 'wishlist') markup = wishlistPage();
@@ -1047,9 +1175,16 @@ function setCut(index, initial = false, preserveImage = false) {
       frame.setAttribute('aria-hidden', String(i !== state.cut));
       frame.querySelectorAll('a').forEach(link => { link.tabIndex = i === state.cut ? 0 : -1; });
     });
-    campaign.querySelector('[data-cut-number]').textContent = '0' + (state.cut + 1) + ' / 03';
+    campaign.querySelector('[data-cut-number]').textContent = '0' + (state.cut + 1) + ' / 0' + cuts.length;
     campaign.querySelector('[data-cut-tag]').textContent = 'Cut 0' + (state.cut + 1) + ' · ' + cut.label;
-    campaign.querySelector('.campaign-lines').innerHTML = `<span>${cut.line}</span><em>${cut.accent}</em>`;
+    campaign.querySelector('.campaign-lines').innerHTML = `<span>${escapeHtml(cut.line)}</span><em>${escapeHtml(cut.accent)}</em>`;
+    const descEl = campaign.querySelector('[data-cut-desc]');
+    if (descEl) descEl.textContent = cut.description || homeCopy.defaultDescription;
+    const ctaEl = campaign.querySelector('[data-cut-cta]');
+    if (ctaEl) {
+      ctaEl.href = cut.ctaHref || homeCopy.defaultCtaHref;
+      ctaEl.innerHTML = escapeHtml(cut.ctaText || homeCopy.defaultCtaText) + ' ' + icon('arrow');
+    }
   }
   campaign.classList.toggle('is-paused', state.paused);
   campaign.querySelectorAll('.cut-button').forEach((button, i) => {

@@ -1,3 +1,5 @@
+import { DEFAULT_SITE_CONTENT, mergeSiteContent, renderSiteEditorPage, renderBlogModal } from './admin-site-editor.js';
+
 const CATEGORIES = [
   ['earrings', 'Earrings'],
   ['necklaces', 'Necklaces'],
@@ -148,13 +150,17 @@ const state = {
   productStock: 'all',
   dashboard: null,
   products: null,
-  modal: null // { type: 'product' | 'shiprocket' | 'delete-product', ... }
+  siteDraft: null,
+  contentSubTab: 'slides',
+  savingSection: '',
+  modal: null // { type: 'product' | 'shiprocket' | 'delete-product' | 'blog', ... }
 };
 
 function currentPage() {
   const p = location.pathname.replace(/\/+$/, '');
   if (p === '/admin/products') return 'products';
   if (p === '/admin/orders') return 'orders';
+  if (p === '/admin/content') return 'content';
   return 'overview';
 }
 
@@ -163,6 +169,7 @@ function navigate(path) {
   state.page = currentPage();
   render();
   if (state.page === 'products' && !state.products) void loadProducts();
+  if (state.page === 'content' && !state.siteDraft) void loadSiteContent();
   if ((state.page === 'overview' || state.page === 'orders') && !state.dashboard) void loadDashboard();
 }
 
@@ -188,6 +195,7 @@ function logout(message = '') {
   state.token = '';
   state.dashboard = null;
   state.products = null;
+  state.siteDraft = null;
   state.modal = null;
   sessionStorage.removeItem(TOKEN_KEY);
   state.loginError = message;
@@ -218,6 +226,37 @@ async function loadProducts() {
     if (state.token) notify(err.message);
   } finally {
     state.loading = false;
+    render();
+  }
+}
+
+async function loadSiteContent() {
+  state.loading = true;
+  render();
+  try {
+    const res = await adminFetch('?resource=site-content');
+    state.siteDraft = mergeSiteContent(res.content || {});
+  } catch (err) {
+    state.siteDraft = mergeSiteContent({});
+    if (state.token) notify(err.message);
+  } finally {
+    state.loading = false;
+    render();
+  }
+}
+
+async function saveSiteSection(key) {
+  if (!state.siteDraft) return;
+  state.savingSection = key;
+  render();
+  try {
+    const data = state.siteDraft[key];
+    await adminFetch({ action: 'save-site-content', key, data }, true);
+    notify('Saved! Your changes are live on dazzlingdarlingss.com.');
+  } catch (err) {
+    notify(err.message);
+  } finally {
+    state.savingSection = '';
     render();
   }
 }
@@ -268,6 +307,7 @@ function renderShell(contentHtml) {
           <a class="nav-tab ${state.page === 'overview' ? 'is-active' : ''}" href="/admin" data-nav="/admin">Overview &amp; Analytics</a>
           <a class="nav-tab ${state.page === 'orders' ? 'is-active' : ''}" href="/admin/orders" data-nav="/admin/orders">Purchases &amp; Customers</a>
           <a class="nav-tab ${state.page === 'products' ? 'is-active' : ''}" href="/admin/products" data-nav="/admin/products">Product Manager</a>
+          <a class="nav-tab ${state.page === 'content' ? 'is-active' : ''}" href="/admin/content" data-nav="/admin/content">Site Editor</a>
         </div>
       </nav>
     </header>
@@ -284,6 +324,10 @@ function renderShell(contentHtml) {
       <a class="mobile-nav-item ${state.page === 'products' ? 'is-active' : ''}" href="/admin/products" data-nav="/admin/products">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4V4Zm9 0h7v7h-7V4ZM4 13h7v7H4v-7Zm9 0h7v7h-7v-7Z" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
         <span>Products</span>
+      </a>
+      <a class="mobile-nav-item ${state.page === 'content' ? 'is-active' : ''}" href="/admin/content" data-nav="/admin/content">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4l10.5-10.5-4-4L4 16v4Zm9.5-13.5 4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+        <span>Site</span>
       </a>
     </nav>
   </div>${renderModal()}`;
@@ -935,6 +979,9 @@ function renderModal() {
       </div>
     </div>`;
   }
+  if (state.modal.type === 'blog') {
+    return renderBlogModal(state.modal);
+  }
   return '';
 }
 
@@ -1002,6 +1049,7 @@ function render() {
   let content = '';
   if (state.page === 'overview') content = renderOverviewPage();
   else if (state.page === 'orders') content = renderOrdersPage();
+  else if (state.page === 'content') content = renderSiteEditorPage(state.siteDraft, state.contentSubTab, state.savingSection);
   else content = renderProductsPage();
   app.innerHTML = renderShell(content);
   wireMapTooltips();
@@ -1036,8 +1084,126 @@ document.addEventListener('click', async event => {
   if (target.id === 'btn-logout') { logout(); return; }
   if (target.id === 'btn-refresh') {
     if (state.page === 'products') await loadProducts();
+    else if (state.page === 'content') await loadSiteContent();
     else await loadDashboard();
     notify('Data refreshed from Supabase.');
+    return;
+  }
+  if (target.dataset.contentTab) {
+    state.contentSubTab = target.dataset.contentTab;
+    render();
+    return;
+  }
+  if (target.dataset.saveSection) {
+    await saveSiteSection(target.dataset.saveSection);
+    return;
+  }
+  if (target.dataset.resetSection) {
+    const key = target.dataset.resetSection;
+    if (!window.confirm('Reset this section back to its original default text and images?')) return;
+    try {
+      await adminFetch({ action: 'reset-site-content', key }, true);
+      state.siteDraft[key] = structuredClone(DEFAULT_SITE_CONTENT[key]);
+      render();
+      notify('Section reset to default and published.');
+    } catch (err) {
+      notify(err.message);
+    }
+    return;
+  }
+  if (target.id === 'btn-add-slide' && state.siteDraft) {
+    const n = state.siteDraft.home.slides.length + 1;
+    state.siteDraft.home.slides.push({
+      name: `Slide ${n}`,
+      label: 'New Edit',
+      line: 'Crafted to',
+      accent: 'shine daily.',
+      description: state.siteDraft.home.defaultDescription,
+      ctaText: 'Shop the edit',
+      ctaHref: '/collections/new-in?sort=newest',
+      image: 'campaign-portrait.webp'
+    });
+    render();
+    return;
+  }
+  if (target.dataset.slideMove !== undefined && state.siteDraft) {
+    const idx = Number(target.dataset.slideMove);
+    const dir = Number(target.dataset.dir);
+    const arr = state.siteDraft.home.slides;
+    const swap = idx + dir;
+    if (swap >= 0 && swap < arr.length) {
+      [arr[idx], arr[swap]] = [arr[swap], arr[idx]];
+      render();
+    }
+    return;
+  }
+  if (target.dataset.slideRemove !== undefined && state.siteDraft) {
+    const idx = Number(target.dataset.slideRemove);
+    if (state.siteDraft.home.slides.length > 1) {
+      state.siteDraft.home.slides.splice(idx, 1);
+      render();
+    }
+    return;
+  }
+  if (target.id === 'btn-add-event' && state.siteDraft) {
+    state.siteDraft.home.events.push({
+      image: 'event-diwali-2026.webp',
+      date: 'Upcoming Date',
+      title: 'Pop-Up Event',
+      venue: 'Dehradun'
+    });
+    render();
+    return;
+  }
+  if (target.dataset.eventRemove !== undefined && state.siteDraft) {
+    const idx = Number(target.dataset.eventRemove);
+    if (state.siteDraft.home.events.length > 1) {
+      state.siteDraft.home.events.splice(idx, 1);
+      render();
+    }
+    return;
+  }
+  if (target.id === 'btn-add-blog' && state.siteDraft) {
+    state.modal = {
+      type: 'blog',
+      index: null,
+      draft: { slug: '', label: 'Styling', title: '', image: 'editorial-bangles.webp', intro: '', paragraphs: [''] }
+    };
+    render();
+    return;
+  }
+  if (target.dataset.editBlog !== undefined && state.siteDraft) {
+    const idx = Number(target.dataset.editBlog);
+    const art = state.siteDraft.blog.articles[idx];
+    if (!art) return;
+    state.modal = {
+      type: 'blog',
+      index: idx,
+      draft: { ...art, paragraphs: [...(art.paragraphs || [])] }
+    };
+    render();
+    return;
+  }
+  if (target.dataset.deleteBlog !== undefined && state.siteDraft) {
+    const idx = Number(target.dataset.deleteBlog);
+    const art = state.siteDraft.blog.articles[idx];
+    if (art && state.siteDraft.blog.articles.length > 1 && window.confirm(`Delete blog post "${art.title}"?`)) {
+      state.siteDraft.blog.articles.splice(idx, 1);
+      await saveSiteSection('blog');
+    }
+    return;
+  }
+  if (target.id === 'btn-add-faq' && state.siteDraft) {
+    state.siteDraft.faqs.items.push({ question: '', answer: '' });
+    render();
+    return;
+  }
+  if (target.dataset.faqRemove !== undefined && state.siteDraft) {
+    const idx = Number(target.dataset.faqRemove);
+    if (state.siteDraft.faqs.items.length > 1) {
+      state.siteDraft.faqs.items.splice(idx, 1);
+      render();
+    }
     return;
   }
   if (target.dataset.mode) {
@@ -1196,6 +1362,84 @@ document.addEventListener('input', event => {
     render();
     const next = document.querySelector('#prod-search');
     if (next) { next.focus(); next.setSelectionRange(pos, pos); }
+    return;
+  }
+  if (!state.siteDraft) return;
+  if (el.dataset.slideField) {
+    const i = Number(el.dataset.idx);
+    const field = el.dataset.slideField;
+    const slide = state.siteDraft.home.slides[i];
+    if (!slide) return;
+    slide[field] = el.value;
+    const card = el.closest('[data-slide-card]');
+    if (card) {
+      if (field === 'name') {
+        const h3 = card.querySelector('.slide-card-top h3');
+        if (h3) h3.textContent = el.value || `Slide ${i + 1}`;
+      }
+      if (field === 'label') {
+        const tag = card.querySelector('.hero-mini-tag');
+        if (tag) tag.textContent = `Cut 0${i + 1} · ${el.value || 'Featured'}`;
+      }
+      if (field === 'line') {
+        const span = card.querySelector('.hero-mini-title span');
+        if (span) span.textContent = el.value || 'Your headline';
+      }
+      if (field === 'accent') {
+        const em = card.querySelector('.hero-mini-title em');
+        if (em) em.textContent = el.value || 'accent.';
+      }
+      if (field === 'description') {
+        const p = card.querySelector('.hero-mini-desc');
+        if (p) p.textContent = el.value.slice(0, 120);
+      }
+      if (field === 'ctaText') {
+        const btn = card.querySelector('.hero-mini-btn');
+        if (btn) btn.textContent = (el.value || 'Shop the edit') + ' →';
+      }
+    }
+    return;
+  }
+  if (el.dataset.homeField) {
+    state.siteDraft.home[el.dataset.homeField] = el.value;
+    return;
+  }
+  if (el.dataset.atelierField) {
+    state.siteDraft.home.atelier[el.dataset.atelierField] = el.value;
+    return;
+  }
+  if (el.dataset.secField) {
+    state.siteDraft.home.sections[el.dataset.secField] = el.value;
+    return;
+  }
+  if (el.dataset.eventField) {
+    const ev = state.siteDraft.home.events[Number(el.dataset.idx)];
+    if (ev) ev[el.dataset.eventField] = el.value;
+    return;
+  }
+  if (el.dataset.aboutField) {
+    if (el.dataset.aboutField === 'paragraphs') {
+      state.siteDraft.about.paragraphs = el.value.split(/\n\s*\n/).map(s => s.trim()).filter(Boolean);
+    } else {
+      state.siteDraft.about[el.dataset.aboutField] = el.value;
+    }
+    return;
+  }
+  if (el.dataset.blogMeta) {
+    state.siteDraft.blog[el.dataset.blogMeta] = el.value;
+    return;
+  }
+  if (el.dataset.faqField) {
+    const item = state.siteDraft.faqs.items[Number(el.dataset.idx)];
+    if (item) item[el.dataset.faqField] = el.value;
+    return;
+  }
+  if (el.dataset.contactField) {
+    if (el.dataset.contactField === 'paragraphs') {
+      state.siteDraft.contact.paragraphs = el.value.split(/\n\s*\n/).map(s => s.trim()).filter(Boolean);
+    } else {
+      state.siteDraft.contact[el.dataset.contactField] = el.value;
+    }
   }
 });
 
@@ -1204,6 +1448,51 @@ document.addEventListener('change', async event => {
   if (el.id === 'order-status-filter') { state.orderStatusFilter = el.value; render(); return; }
   if (el.id === 'prod-cat-filter') { state.productCategory = el.value; render(); return; }
   if (el.id === 'prod-stock-filter') { state.productStock = el.value; render(); return; }
+  if (el.id === 'about-bold-toggle' && state.siteDraft) {
+    state.siteDraft.about.boldAll = el.checked;
+    return;
+  }
+  if (el.dataset.slideField === 'ctaHref' && state.siteDraft) {
+    const slide = state.siteDraft.home.slides[Number(el.dataset.idx)];
+    if (slide) slide.ctaHref = el.value;
+    return;
+  }
+  if (el.dataset.uploadTarget && el.files?.[0]) {
+    const targetKind = el.dataset.uploadTarget;
+    const idx = Number(el.dataset.uploadIdx);
+    const file = el.files[0];
+    notify('Optimizing and uploading photo…');
+    try {
+      const dataUrl = await compressImageToDataUrl(file);
+      const res = await adminFetch({ action: 'upload-image', dataUrl }, true);
+      if (res.url) {
+        if (targetKind === 'slide' && state.siteDraft?.home.slides[idx]) {
+          state.siteDraft.home.slides[idx].image = res.url;
+        } else if (targetKind === 'atelier' && state.siteDraft?.home.atelier) {
+          state.siteDraft.home.atelier.image = res.url;
+        } else if (targetKind === 'event' && state.siteDraft?.home.events[idx]) {
+          state.siteDraft.home.events[idx].image = res.url;
+        } else if (targetKind === 'about' && state.siteDraft?.about) {
+          state.siteDraft.about.image = res.url;
+        } else if (targetKind === 'blog-modal' && state.modal?.type === 'blog') {
+          const form = document.querySelector('#blog-form');
+          if (form) {
+            const fd = new FormData(form);
+            state.modal.draft.label = String(fd.get('label') || '');
+            state.modal.draft.title = String(fd.get('title') || '');
+            state.modal.draft.intro = String(fd.get('intro') || '');
+            state.modal.draft.paragraphs = String(fd.get('body') || '').split(/\n\s*\n/).map(s => s.trim()).filter(Boolean);
+          }
+          state.modal.draft.image = res.url;
+        }
+        render();
+        notify('Photo uploaded! Tap Save & Publish to make it live.');
+      }
+    } catch (err) {
+      notify(err.message);
+    }
+    return;
+  }
 
   if (el.id === 'pf-file-upload' && el.files?.length && state.modal?.type === 'product') {
     syncProductDraftFromForm();
@@ -1242,6 +1531,7 @@ document.addEventListener('submit', async event => {
       sessionStorage.setItem(TOKEN_KEY, state.token);
       render();
       if (state.page === 'products') await loadProducts();
+      else if (state.page === 'content') await loadSiteContent();
       else await loadDashboard();
     } catch (err) {
       state.loginError = err.message;
@@ -1293,6 +1583,29 @@ document.addEventListener('submit', async event => {
     return;
   }
 
+  if (form.id === 'blog-form' && state.modal?.type === 'blog' && state.siteDraft) {
+    event.preventDefault();
+    const fd = new FormData(form);
+    const title = String(fd.get('title') || '').trim();
+    const slug = state.modal.draft.slug || title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80) || ('post-' + Date.now());
+    const article = {
+      slug,
+      label: String(fd.get('label') || 'Styling').trim(),
+      title,
+      image: state.modal.draft.image || 'editorial-bangles.webp',
+      intro: String(fd.get('intro') || '').trim(),
+      paragraphs: String(fd.get('body') || '').split(/\n\s*\n/).map(s => s.trim()).filter(Boolean)
+    };
+    if (state.modal.index !== null && state.modal.index !== undefined) {
+      state.siteDraft.blog.articles[state.modal.index] = article;
+    } else {
+      state.siteDraft.blog.articles.unshift(article);
+    }
+    state.modal = null;
+    await saveSiteSection('blog');
+    return;
+  }
+
   if (form.id === 'shiprocket-form' && state.modal?.type === 'shiprocket') {
     event.preventDefault();
     const btn = document.querySelector('#btn-confirm-ship');
@@ -1324,6 +1637,7 @@ window.addEventListener('popstate', () => {
   render();
   if (state.token) {
     if (state.page === 'products' && !state.products) void loadProducts();
+    if (state.page === 'content' && !state.siteDraft) void loadSiteContent();
     if ((state.page === 'overview' || state.page === 'orders') && !state.dashboard) void loadDashboard();
   }
 });
@@ -1331,5 +1645,6 @@ window.addEventListener('popstate', () => {
 render();
 if (state.token) {
   if (state.page === 'products') void loadProducts();
+  else if (state.page === 'content') void loadSiteContent();
   else void loadDashboard();
 }

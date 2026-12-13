@@ -241,6 +241,40 @@ export async function handleAdmin(request) {
         return respond(200, { deleted: id });
       }
 
+      if (body?.action === 'save-site-content') {
+        const key = String(body.key || '').trim();
+        const allowedKeys = ['home', 'about', 'blog', 'faqs', 'contact'];
+        if (!allowedKeys.includes(key)) {
+          return respond(400, { error: 'Invalid content section key.' });
+        }
+        if (!body.data || typeof body.data !== 'object') {
+          return respond(400, { error: 'Content data must be a valid object.' });
+        }
+        const saved = await sbRest(sb, 'site_content?on_conflict=key', {
+          method: 'POST',
+          prefer: 'resolution=merge-duplicates,return=representation',
+          body: {
+            key,
+            data: body.data,
+            updated_at: new Date().toISOString()
+          }
+        });
+        return respond(200, { key, record: saved?.[0] ?? { key, data: body.data } });
+      }
+
+      if (body?.action === 'reset-site-content') {
+        const key = String(body.key || '').trim();
+        const allowedKeys = ['home', 'about', 'blog', 'faqs', 'contact'];
+        if (!allowedKeys.includes(key)) {
+          return respond(400, { error: 'Invalid content section key.' });
+        }
+        await sbRest(sb, `site_content?key=eq.${encodeURIComponent(key)}`, {
+          method: 'DELETE',
+          prefer: 'return=minimal'
+        });
+        return respond(200, { reset: key });
+      }
+
       if (body?.action === 'fulfill-order') {
         const token = process.env.SHIPROCKET_FULFILLMENT_TOKEN;
         if (!token) return respond(503, { error: 'Shiprocket fulfillment token is not configured.' });
@@ -271,6 +305,14 @@ export async function handleAdmin(request) {
 
     const resource = new URL(request.url).searchParams.get('resource') || 'dashboard';
     try {
+      if (resource === 'site-content') {
+        const rows = await sbRest(sb, 'site_content?select=key,data,updated_at');
+        const content = {};
+        for (const row of (rows || [])) {
+          if (row?.key) content[row.key] = row.data;
+        }
+        return respond(200, { content });
+      }
       if (resource === 'products') {
         const products = await sbRest(sb, 'products?select=*&order=sort_order.asc&limit=1000');
         return respond(200, { products: products || [] });
