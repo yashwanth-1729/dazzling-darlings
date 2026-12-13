@@ -595,7 +595,7 @@ function home() {
     ${collectionTiles()}
     <section class="wrap section best-sellers" aria-label="Best Sellers">
       ${heading(escapeHtml(homeCopy.sections.bestSellersTitle), escapeHtml(homeCopy.sections.bestSellersEyebrow), linkButton('View all', '/collections/bestsellers', 'eyebrow text-link'))}
-      ${tileCarousel(bestSellers.map(slug => lookup.get(slug)).filter(Boolean).map(productCard), 'Best Sellers', 'best-sellers-track')}
+      ${tileCarousel(bestSellers.map(slug => lookup.get(slug)).filter(Boolean).map(productCard), 'Best Sellers', 'best-sellers-track', true)}
     </section>
     <section class="wrap atelier-section">
       <a class="atelier-photo reveal" href="/pages/about"><img src="${escapeHtml(image(homeCopy.atelier.image))}" alt="Portrait of a woman wearing a gold pendant" loading="lazy" width="915" height="1200"><span class="eyebrow">${escapeHtml(homeCopy.atelier.eyebrow)}</span></a>
