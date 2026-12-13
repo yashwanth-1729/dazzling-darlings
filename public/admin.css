@@ -1598,12 +1598,49 @@ tbody tr:hover td { background: #fbf9f6; }
   }
 }
 @media (max-width: 768px) {
-  .editor-intro-banner { padding: 16px; }
-  .editor-banner-actions { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .editor-banner-actions .btn { width: 100%; min-height: 42px; }
+  .site-editor-tabs {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    overflow: visible !important;
+  }
+  .site-editor-tabs .sub-tab {
+    width: 100%;
+    min-height: 44px;
+    padding: 8px 10px;
+    text-align: center;
+    white-space: normal;
+  }
+  .editor-intro-banner { padding: 16px; gap: 14px; }
+  .editor-banner-actions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .editor-banner-actions .btn { width: 100%; min-height: 42px; text-align: center; }
+  .editor-banner-actions > a:first-child:nth-last-child(2) { grid-column: 1 / -1; }
   .editor-banner-actions .btn-primary { grid-column: 1 / -1; min-height: 46px; }
-  .hero-mini-preview { min-height: 220px; }
+  .card-head .row-actions {
+    width: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 8px;
+  }
+  .card-head .row-actions .btn { flex: 1 1 110px; min-height: 40px; }
+  .slide-card-top .row-actions {
+    width: 100%;
+    display: flex;
+    gap: 8px;
+  }
+  .slide-card-top .row-actions .btn { flex: 1; min-height: 38px; }
+  .hero-mini-preview { min-height: 224px; }
+  .hero-mini-copy { padding: 14px 12px; gap: 6px; }
   .hero-mini-title { font-size: 20px; }
+  .editor-portrait-img { max-width: 220px; margin: 0 auto; }
+  .editor-blog-img { max-width: 260px; margin: 0 auto; }
+  .event-editor-grid { grid-template-columns: 1fr; }
   .blog-editor-row {
     grid-template-columns: 84px minmax(0, 1fr);
     align-items: start;
@@ -1615,5 +1652,21 @@ tbody tr:hover td { background: #fbf9f6; }
     grid-template-columns: 1fr 1fr;
   }
   .blog-editor-row .row-actions .btn { width: 100%; min-height: 40px; }
-  .editor-footer-bar .btn { flex: 1; min-height: 46px; }
+  .editor-footer-bar {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+  .editor-footer-bar .btn { width: 100%; min-height: 46px; }
+}
+@media (max-width: 390px) {
+  .hero-mini-preview {
+    grid-template-columns: 1fr;
+    min-height: 0;
+  }
+  .hero-mini-photo {
+    aspect-ratio: 4 / 3;
+  }
+  .hero-mini-copy {
+    padding: 16px 14px;
+  }
 }

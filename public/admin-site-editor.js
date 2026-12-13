@@ -609,9 +609,9 @@ export function renderSiteEditorPage(siteDraft, subTab, savingKey) {
       <p class="sub">Edit homepage cover slides, brand copy, About Us, Blog posts, and FAQs — no coding needed.</p>
     </div>
   </div>
-  <div class="sub-tabs">
-    <button type="button" class="sub-tab ${subTab === 'slides' ? 'is-active' : ''}" data-content-tab="slides">Homepage Cover Slides</button>
-    <button type="button" class="sub-tab ${subTab === 'home-texts' ? 'is-active' : ''}" data-content-tab="home-texts">Homepage Texts &amp; Events</button>
+  <div class="sub-tabs site-editor-tabs">
+    <button type="button" class="sub-tab ${subTab === 'slides' ? 'is-active' : ''}" data-content-tab="slides">Cover Slides</button>
+    <button type="button" class="sub-tab ${subTab === 'home-texts' ? 'is-active' : ''}" data-content-tab="home-texts">Home &amp; Events</button>
     <button type="button" class="sub-tab ${subTab === 'about' ? 'is-active' : ''}" data-content-tab="about">About Us</button>
     <button type="button" class="sub-tab ${subTab === 'blog-faqs' ? 'is-active' : ''}" data-content-tab="blog-faqs">Blog &amp; FAQs</button>
   </div>
